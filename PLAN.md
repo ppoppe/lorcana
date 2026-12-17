@@ -1,13 +1,13 @@
 # Project Plan — Lorcana Sim & iPad Trainer
 
 ## Next Up
-- Item 1.2: core types & state in packages/engine/src. Then 1.6 pilot: prove 2-3 Tier 1 cards (use lorcana-oracle, fallback LorcanaJSON) before building full decks.
+- Item 1.3: turn loop & core rules (seeded RNG in state.rngState, reducer, legal actions). Then 1.6 pilot: 2-3 Tier 1 cards via lorcana-oracle (set 12 is covered).
 
 ---
 
 ## Phase 1: Core Rules Engine & Starter Decks (`packages/engine`)
 - [x] **1.1 Workspace Scaffold:** Initialize npm workspaces, root `tsconfig.base.json` (`strict: true`), Vitest config, and `.gitignore` (ignoring `node_modules`, `dist`, `packages/web/public/cards/`).
-- [ ] **1.2 Core Types & State:** Define flat JSON-serializable `CardDefinition`, `CardInstance`, `PlayerState`, `GameState`, and discriminated union `Action` (`INK_CARD`, `PLAY_CARD`, `QUEST`, `CHALLENGE`, `SING_SONG`, `MOVE_TO_LOCATION`, `USE_ABILITY`, `PASS_TURN`).
+- [x] **1.2 Core Types & State:** Define flat JSON-serializable `CardDefinition`, `CardInstance`, `PlayerState`, `GameState`, and discriminated union `Action` (`INK_CARD`, `PLAY_CARD`, `QUEST`, `CHALLENGE`, `SING_SONG`, `MOVE_TO_LOCATION`, `USE_ABILITY`, `PASS_TURN`).
 - [ ] **1.3 Turn Loop & Core Rules:** Implement setup (60-card shuffle, 7-card draw, one-time mulligan), Ready/Set/Draw phases, 1-ink-per-turn inkwell, wet vs. dry ink check, questing to 20 lore, challenging & damage persistence, and banishment.
 - [ ] **1.4 Core Keywords & Card Types:** Support *Rush*, *Evasive*, *Ward*, *Bodyguard*, *Support*, *Challenger*, *Singer*, plus `Action`, `Song`, `Item`, and `Location` mechanics.
 - [ ] **1.5 Deck Validator & Telemetry Logger:** Implement `validateDeck()` (min 60 cards, max 2 ink colors, max 4 copies per full card name) and JSONL decision snapshot recording `(stateSummary, legalActions, chosenIndex)`.
