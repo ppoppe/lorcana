@@ -1,0 +1,37 @@
+# Project Plan — Lorcana Sim & iPad Trainer
+
+## Next Up
+- Item 1.2: core types & state in packages/engine/src. Then 1.6 pilot: prove 2-3 Tier 1 cards (use lorcana-oracle, fallback LorcanaJSON) before building full decks.
+
+---
+
+## Phase 1: Core Rules Engine & Starter Decks (`packages/engine`)
+- [x] **1.1 Workspace Scaffold:** Initialize npm workspaces, root `tsconfig.base.json` (`strict: true`), Vitest config, and `.gitignore` (ignoring `node_modules`, `dist`, `packages/web/public/cards/`).
+- [ ] **1.2 Core Types & State:** Define flat JSON-serializable `CardDefinition`, `CardInstance`, `PlayerState`, `GameState`, and discriminated union `Action` (`INK_CARD`, `PLAY_CARD`, `QUEST`, `CHALLENGE`, `SING_SONG`, `MOVE_TO_LOCATION`, `USE_ABILITY`, `PASS_TURN`).
+- [ ] **1.3 Turn Loop & Core Rules:** Implement setup (60-card shuffle, 7-card draw, one-time mulligan), Ready/Set/Draw phases, 1-ink-per-turn inkwell, wet vs. dry ink check, questing to 20 lore, challenging & damage persistence, and banishment.
+- [ ] **1.4 Core Keywords & Card Types:** Support *Rush*, *Evasive*, *Ward*, *Bodyguard*, *Support*, *Challenger*, *Singer*, plus `Action`, `Song`, `Item`, and `Location` mechanics.
+- [ ] **1.5 Deck Validator & Telemetry Logger:** Implement `validateDeck()` (min 60 cards, max 2 ink colors, max 4 copies per full card name) and JSONL decision snapshot recording `(stateSummary, legalActions, chosenIndex)`.
+- [ ] **1.6 Starter Decks — Tier 1 (Core Curve & Keywords):** Look up exact stats/abilities and implement the core characters from both *Wilds Unknown* decks:
+  - *Amber/Emerald ("Playful Teamwork"):* Woody - Waiting for a Friend, Julieta Madrigal - Caring Baker, The Queen - Evil Ruler, RC - Remote-Controlled Car, Buzz Lightyear - Space Ranger, Merida - Defiant Daughter, Pluto - Vigilant Traveler, Bo Peep - Caring Shepherd, Bullseye - Loyal Horse, Hamish, Hubert & Harris - Troublemaking Triplets, Peter Pan - Searching Far and Wide, Agustin Madrigal - Exceptionally Kind, Woody - Leader of the Toys, Donald Duck - Distracted Traveler, Lord MacGuffin - Clever Swordsman, Tod - Nimble Fox, Chip - Team Player.
+  - *Amethyst/Ruby ("Daring Heroics"):* Mr. Incredible - Bob Parr, Sleepy - Deep Sleeper, Will o' the Wisp - Forest Spirit, Frozone - Super Slick, Happy - Joyful Adventurer, LeFou - Instigator, Negaduck - Evil Doppelganger, Daisy Duck - Trendy Traveler, Mickey Mouse - Experienced Traveler, Rabbit - Fed Up, Sneezy - Startlingly Loud, Violet Parr - Learning New Powers, Elinor - Bespelled Queen, Mirage - Super Recruiter, Dash Parr - Super Speedy, Goofy - Marley's Clumsy Spirit, Winnie the Pooh - Hunny Wizard.
+- [ ] **1.7 Starter Decks — Tier 2 (Remaining Cards & Full 60-Card Lists):** Implement remaining cards and write `data/decks/wilds-unknown-amber-emerald.json` and `data/decks/wilds-unknown-amethyst-ruby.json`:
+  - *Amber/Emerald remaining:* Hamm - Piggy Bank, Rex - Protective Dinosaur, Buzz Lightyear - On the Way, Jessie - Lively Cowgirl, Lenny - Toy Binoculars, Merida - Gifted Archer, Safety Rope, This Growing Pressure, Strange Things, Andy's Room - Home Base.
+  - *Amethyst/Ruby remaining:* Edna Mode - Fashion Designer, Jack-Jack Parr - Incredible Potential, Mrs. Incredible - Super Stretchy, Negaduck - Public Enemy Number One, Frozone - Super Cool, Mushu's Rocket, Super Suit, Inner Strength, Hero Work, Super Relocation Program, Sleepy Hollow - The Bridge.
+- [ ] **1.8 Rules Unit Test Suite:** Write comprehensive Vitest tests covering mulligan, wet ink, keywords, songs, locations, deck validation, and starter deck legality.
+
+## Phase 2: Strategy Bots & Monte Carlo Runner (`packages/engine` + `packages/sim`)
+- [ ] **2.1 Pluggable `Strategy` Interface:** Define `chooseMulligan(hand, state)` and `evaluateActions(state, legalActions) -> ScoredAction[]`.
+- [ ] **2.2 Baseline Heuristic Bots:** Implement `RandomBot`, `TempoQuestBot` (prioritizes curve + safe questing), and `BoardControlBot` (prioritizes favorable challenges + removal).
+- [ ] **2.3 Multi-Threaded Monte Carlo CLI:** Build `packages/sim` using Node `worker_threads` to run $N$ games (50/50 play/draw split) and report win %, average victory turn, lore differential, and ink-screw rate.
+
+## Phase 3: iPad PWA & Deck Builder (`packages/web`)
+- [ ] **3.1 Touch-First Game Board:** Build landscape React board (Play vs. Bot + Pass-and-Play privacy curtain), tap-to-select/target interactions, and optional **"Bot Hint"** overlay showing `evaluateActions()` scores.
+- [ ] **3.2 Built-in Deck Builder:** Build card browser sourced from `implementedCards` with ink/cost/type filters, tap `+1/-1` deck list, live ink curve + inkable/uninkable ratio bar, `localStorage` persistence, and clipboard JSON/text import-export.
+- [ ] **3.3 Offline PWA & Card Art Script:** Configure `vite-plugin-pwa` for airplane-mode iPad caching, CSS card-frame fallback, and `scripts/fetch-card-images.ts` for local `.webp` artwork.
+- [ ] **3.4 Match Log Export:** Add one-tap download/copy of recorded human JSONL decision logs from completed iPad games.
+
+## Phase 4: Two-Device Multiplayer (`packages/web`)
+- [ ] **4.1 WebRTC PeerJS Sync:** Implement host-authoritative 4-letter room codes syncing compact `Action` payloads between two iPads/browsers.
+
+## Phase 5: Log-to-Bot Strategy Extraction
+- [ ] **5.1 Behavioral Analysis Workflow:** Add a CLI/prompt template that summarizes exported human JSONL logs (mulligan keep rates, ink choices, quest-vs-challenge thresholds) to synthesize custom `Strategy` TypeScript modules for Monte Carlo testing.

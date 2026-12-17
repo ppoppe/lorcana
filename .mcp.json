@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "lorcana-oracle": {
+      "command": "/Users/poppe/.nvm/versions/node/v26.15.1/bin/npx",
+      "args": ["-y", "lorcana-oracle"],
+      "env": { "PATH": "/Users/poppe/.nvm/versions/node/v26.15.1/bin:/usr/bin:/bin" }
+    }
+  }
+}
