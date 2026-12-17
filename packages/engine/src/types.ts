@@ -23,11 +23,14 @@ export type AbilityTrigger =
   | { kind: "Activated"; exert: boolean; inkCost: number }
   | { kind: "Static" };
 
+export type AbilityTarget = "none" | "ownCharacter" | "opposingCharacter" | "anyCharacter";
+
 /** Effect payload is a registry key so card data stays JSON-serializable. */
 export interface AbilityDef {
   name: string;
   trigger: AbilityTrigger;
   effectId: string;
+  target?: AbilityTarget; // omitted = no target; Ward blocks opposing choices
   params?: Record<string, number | string | boolean>;
 }
 
@@ -58,6 +61,7 @@ export interface CardInstance {
   damage: number;
   dry: boolean; // false = "wet" ink (played this turn)
   atLocation: number | null; // uid of location
+  strengthBonus?: number; // "this turn" bonus (Support); cleared at end of turn
 }
 
 export interface PlayerState {
@@ -86,10 +90,10 @@ export interface GameState {
 export type Action =
   | { type: "MULLIGAN"; uids: number[] } // empty = keep hand
   | { type: "INK_CARD"; uid: number }
-  | { type: "PLAY_CARD"; uid: number; shiftOnto?: number }
-  | { type: "QUEST"; uid: number }
+  | { type: "PLAY_CARD"; uid: number; shiftOnto?: number; exerted?: boolean; targetUid?: number }
+  | { type: "QUEST"; uid: number; supportTarget?: number }
   | { type: "CHALLENGE"; attacker: number; defender: number }
-  | { type: "SING_SONG"; songUid: number; singerUid: number }
+  | { type: "SING_SONG"; songUid: number; singerUid: number; targetUid?: number }
   | { type: "MOVE_TO_LOCATION"; uid: number; locationUid: number }
   | { type: "USE_ABILITY"; uid: number; abilityIndex: number; targetUid?: number }
   | { type: "PASS_TURN" };

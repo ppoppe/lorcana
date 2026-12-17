@@ -3,3 +3,4 @@ export * from "./types";
 export * from "./rng";
 export * from "./registry";
 export * from "./game";
+import "./effects";
