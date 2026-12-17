@@ -1,14 +1,14 @@
 # Project Plan — Lorcana Sim & iPad Trainer
 
 ## Next Up
-- Item 1.3: turn loop & core rules (seeded RNG in state.rngState, reducer, legal actions). Then 1.6 pilot: 2-3 Tier 1 cards via lorcana-oracle (set 12 is covered).
+- Item 1.4: keywords (Rush, Evasive, Ward, Bodyguard, Support, Challenger, Singer, Reckless, Resist, Shift) + Song/Item/Location mechanics (SING_SONG, MOVE_TO_LOCATION, USE_ABILITY currently throw "not implemented"). Then 1.6 pilot via lorcana-oracle.
 
 ---
 
 ## Phase 1: Core Rules Engine & Starter Decks (`packages/engine`)
 - [x] **1.1 Workspace Scaffold:** Initialize npm workspaces, root `tsconfig.base.json` (`strict: true`), Vitest config, and `.gitignore` (ignoring `node_modules`, `dist`, `packages/web/public/cards/`).
 - [x] **1.2 Core Types & State:** Define flat JSON-serializable `CardDefinition`, `CardInstance`, `PlayerState`, `GameState`, and discriminated union `Action` (`INK_CARD`, `PLAY_CARD`, `QUEST`, `CHALLENGE`, `SING_SONG`, `MOVE_TO_LOCATION`, `USE_ABILITY`, `PASS_TURN`).
-- [ ] **1.3 Turn Loop & Core Rules:** Implement setup (60-card shuffle, 7-card draw, one-time mulligan), Ready/Set/Draw phases, 1-ink-per-turn inkwell, wet vs. dry ink check, questing to 20 lore, challenging & damage persistence, and banishment.
+- [x] **1.3 Turn Loop & Core Rules:** Implement setup (60-card shuffle, 7-card draw, one-time mulligan), Ready/Set/Draw phases, 1-ink-per-turn inkwell, wet vs. dry ink check, questing to 20 lore, challenging & damage persistence, and banishment.
 - [ ] **1.4 Core Keywords & Card Types:** Support *Rush*, *Evasive*, *Ward*, *Bodyguard*, *Support*, *Challenger*, *Singer*, plus `Action`, `Song`, `Item`, and `Location` mechanics.
 - [ ] **1.5 Deck Validator & Telemetry Logger:** Implement `validateDeck()` (min 60 cards, max 2 ink colors, max 4 copies per full card name) and JSONL decision snapshot recording `(stateSummary, legalActions, chosenIndex)`.
 - [ ] **1.6 Starter Decks — Tier 1 (Core Curve & Keywords):** Look up exact stats/abilities and implement the core characters from both *Wilds Unknown* decks:

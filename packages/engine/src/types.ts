@@ -84,6 +84,7 @@ export interface GameState {
 }
 
 export type Action =
+  | { type: "MULLIGAN"; uids: number[] } // empty = keep hand
   | { type: "INK_CARD"; uid: number }
   | { type: "PLAY_CARD"; uid: number; shiftOnto?: number }
   | { type: "QUEST"; uid: number }
