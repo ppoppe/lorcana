@@ -1,5 +1,5 @@
 import { getCard } from "./registry";
-import { advance, answerPending, queueTriggers, startAbility, startAction } from "./resolver";
+import { advance, answerPending, emit, startAbility, startAction } from "./resolver";
 import { shuffle } from "./rng";
 import { findKeyword, other } from "./util";
 import type {
@@ -25,7 +25,7 @@ export function createGame(
     turn: 1, active: first, phase: "mulligan",
     players: [newPlayer(), newPlayer()],
     nextUid: 1, rngState: seed >>> 0, winner: null,
-    pending: null, frames: [], bag: [], bagPlayer: null,
+    pending: null, frames: [], turnLog: [], bag: [], bagPlayer: null,
   };
   for (const p of [0, 1] as const) {
     const pl = state.players[p];
@@ -194,6 +194,7 @@ export function banishCard(state: GameState, p: 0 | 1, c: CardInstance): void {
   pl.play = pl.play.filter((x) => x.uid !== c.uid);
   for (const x of pl.play) if (x.atLocation === c.uid) x.atLocation = null;
   pl.discard.push({ ...c, exerted: false, damage: 0, dry: true, atLocation: null, strengthBonus: 0 });
+  emit(state, { kind: "banished", player: p, uid: c.uid, defId: c.defId, cardType: getCard(c.defId).type }, c);
 }
 
 export function banishIfDead(state: GameState, p: 0 | 1, c: CardInstance): void {
@@ -253,10 +254,11 @@ function apply(state: GameState, action: Action): void {
       pl.hand = pl.hand.filter((x) => x.uid !== c.uid);
       if (def.type === "Action" || def.type === "Song") {
         startAction(state, p, c);
+        emit(state, { kind: "played", player: p, uid: c.uid, defId: c.defId, cardType: def.type }, c);
       } else {
         const inPlay = { ...c, dry: false, exerted: !!action.exerted }; // wet ink
         pl.play.push(inPlay);
-        queueTriggers(state, p, inPlay, "OnPlay");
+        emit(state, { kind: "played", player: p, uid: c.uid, defId: c.defId, cardType: def.type }, inPlay);
       }
       return;
     }
@@ -268,6 +270,7 @@ function apply(state: GameState, action: Action): void {
       singer.exerted = true;
       pl.hand = pl.hand.filter((x) => x.uid !== song.uid);
       startAction(state, p, song);
+      emit(state, { kind: "played", player: p, uid: song.uid, defId: song.defId, cardType: "Song" }, song);
       return;
     }
     case "QUEST": {
@@ -275,7 +278,7 @@ function apply(state: GameState, action: Action): void {
       if (!c || !canAct(c)) throw new Error("Cannot quest");
       c.exerted = true;
       gainLore(state, p, getCard(c.defId).lore ?? 0);
-      queueTriggers(state, p, c, "OnQuest");
+      emit(state, { kind: "quested", player: p, uid: c.uid, defId: c.defId, cardType: "Character" }, c);
       return;
     }
     case "CHALLENGE": {
@@ -286,6 +289,7 @@ function apply(state: GameState, action: Action): void {
       const challenger = findKeyword(getCard(a.defId), "Challenger")?.value ?? 0;
       const toDefender = strengthOf(a) + challenger; // damage is simultaneous
       const toAttacker = strengthOf(d);
+      emit(state, { kind: "challenged", player: p, uid: a.uid, defId: a.defId, cardType: "Character", target: d.uid }, a);
       d.damage += toDefender;
       a.damage += toAttacker;
       banishIfDead(state, p, a);
@@ -316,6 +320,7 @@ function apply(state: GameState, action: Action): void {
     }
     case "PASS_TURN": {
       for (const x of [...pl.play, ...opp.play]) x.strengthBonus = 0; // "this turn" effects end
+      state.turnLog = [];
       state.active = o;
       state.turn += 1;
       startTurn(state, false);

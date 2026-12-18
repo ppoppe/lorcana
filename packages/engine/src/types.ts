@@ -13,17 +13,39 @@ export type Keyword =
   | { kind: "Resist"; value: number }
   | { kind: "Shift"; cost: number };
 
+/** Whose event a triggered ability watches, relative to the ability's controller. Default "self". */
+export type Watch = "self" | "ownOther" | "opposing" | "any";
+
 export type AbilityTrigger =
-  | { kind: "OnPlay" }
-  | { kind: "OnQuest" }
-  | { kind: "OnChallenge" }
-  | { kind: "OnBanished" }
+  | { kind: "OnPlay"; watch?: Watch } // a card was played
+  | { kind: "OnQuest"; watch?: Watch } // a character quested
+  | { kind: "OnChallenge"; watch?: Watch } // a character challenged (the attacker)
+  | { kind: "OnBanished"; watch?: Watch } // a card was banished (the subject)
   | { kind: "StartOfTurn" }
   | { kind: "EndOfTurn" }
   | { kind: "Activated"; exert: boolean; inkCost: number }
   | { kind: "Static" };
 
 export type AbilityTarget = "none" | "ownCharacter" | "ownOtherCharacter" | "opposingCharacter" | "anyCharacter";
+
+/** Something that happened. Triggers watch events; conditions read this turn's log of them. */
+export interface GameEvent {
+  kind: "played" | "quested" | "challenged" | "banished";
+  player: 0 | 1; // controller of the subject
+  uid: number; // the card that was played / quested / challenged / banished
+  defId: string;
+  cardType: CardType;
+  target?: number; // challenged: the defender's uid
+}
+
+/** An "if" on a step, checked when the step resolves. */
+export type Condition = {
+  kind: "eventThisTurn";
+  event: GameEvent["kind"];
+  who: "self" | "opponent" | "any"; // relative to the ability's controller
+  cardType?: CardType;
+  excludeSource?: boolean; // "another": not the ability's own card
+};
 
 export type EffectParams = Record<string, number | string | boolean>;
 
@@ -33,6 +55,7 @@ export interface EffectStep {
   params?: EffectParams;
   target?: AbilityTarget; // chosen when the step resolves; Ward blocks opposing choices
   optional?: boolean; // "you may": the player is asked to confirm first
+  condition?: Condition; // if false when the step resolves, the step does nothing
 }
 
 export interface AbilityDef {
@@ -123,6 +146,7 @@ export interface GameState {
   winner: 0 | 1 | null;
   pending: PendingChoice | null;
   frames: EffectFrame[]; // effects being resolved; the last one is current
+  turnLog: GameEvent[]; // events this turn, cleared when the turn passes
   bag: BagEntry[];
   bagPlayer: 0 | 1 | null; // player currently resolving from the bag
 }

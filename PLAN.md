@@ -1,7 +1,8 @@
 # Project Plan — Lorcana Sim & iPad Trainer
 
 ## Next Up
-- 1.6a continues: events + turn log (emit played/quested/banished; triggers watch any card; conditions read the turn log), then derived stats/modifiers, then conditions. Acceptance cards: LeFou, Mickey, Sleepy, Bo Peep/The Queen.
+- 1.6a continues: derived stats/modifiers (strength/keywords/cost with timed + static effects, "can't quest"), then register Tier 1 section B cards. Events + turn log and one condition kind (eventThisTurn) are done.
+- Acceptance cards: LeFou, Mickey, Sleepy, Bo Peep/The Queen.
 
 ---
 
@@ -16,7 +17,7 @@
   - *Amethyst/Ruby ("Daring Heroics"):* Mr. Incredible - Bob Parr, Sleepy - Deep Sleeper, Will o' the Wisp - Forest Spirit, Frozone - Super Slick, Happy - Joyful Adventurer, LeFou - Instigator, Negaduck - Evil Doppelganger, Daisy Duck - Trendy Traveler, Mickey Mouse - Experienced Traveler, Rabbit - Fed Up, Sneezy - Startlingly Loud, Violet Parr - Learning New Powers, Elinor - Bespelled Queen, Mirage - Super Recruiter, Dash Parr - Super Speedy, Goofy - Marley's Clumsy Spirit, Winnie the Pooh - Hunny Wizard.
 - [ ] **1.6a Effect Architecture (before the remaining Tier 1 cards):** Replace up-front targeting and ad-hoc effects with a resolver. Follows Comprehensive Rules 7.7 (the Bag).
   - [x] **Resolver + Bag:** abilities become `steps` (optional / target per step); frame stack for the effect being resolved; bag for triggered abilities (active player first, may order their own, pass to opponent, new triggers wait until the current effect finishes); generic pending choices (`target`, `confirm`, `order`, `pickFromTop`); actions drop `targetUid`/`supportTarget`.
-  - [ ] **Events + turn log:** emit played/quested/banished/challenged events; triggers may watch any card; conditions read the turn log ("played another character this turn").
+  - [x] **Events + turn log:** emit played/quested/banished/challenged events; triggers may watch any card; conditions read the turn log ("played another character this turn").
   - [ ] **Derived stats + modifiers:** `strength()`, `hasKeyword()`, `cost()` combine base, timed modifiers (this turn / until next turn) and statics; "can't quest" flags.
   - [ ] **Condition vocabulary:** small and data-driven, only what the 34 Tier 1 cards and Tier 2 need.
   - Acceptance cards: LeFou (ready + can't quest), Mickey Mouse - Experienced Traveler (log condition + "may"), Sleepy (banish event), Bo Peep or The Queen (static).

@@ -11,7 +11,8 @@
 import { getCard, getEffect } from "./registry";
 import { findKeyword, other } from "./util";
 import type {
-  AbilityTarget, Action, BagEntry, CardInstance, EffectFrame, EffectStep, GameState,
+  AbilityTarget, AbilityTrigger, Action, BagEntry, CardInstance, Condition, EffectFrame, EffectStep, GameEvent,
+  GameState, Watch,
 } from "./types";
 
 const MAX_STEPS = 10_000; // runaway guard
@@ -52,16 +53,54 @@ export function startAbility(state: GameState, p: 0 | 1, card: CardInstance, abi
   pushFrame(state, p, card.uid, ab.name, ab.steps);
 }
 
-/** Add this card's triggered abilities for an event to the bag. */
-export function queueTriggers(state: GameState, p: 0 | 1, card: CardInstance, kind: "OnPlay" | "OnQuest"): void {
-  const def = getCard(card.defId);
-  const add = (name: string, steps: EffectStep[]): void => {
-    state.bag.push({ id: state.nextUid++, player: p, sourceUid: card.uid, defId: card.defId, name, steps });
-  };
-  for (const ab of def.abilities) if (ab.trigger.kind === kind) add(ab.name, ab.steps);
-  if (kind === "OnQuest" && findKeyword(def, "Support")) {
-    add("Support", [{ effectId: "supportBoost", target: "ownOtherCharacter", optional: true }]);
+const triggerFor: Record<GameEvent["kind"], AbilityTrigger["kind"]> = {
+  played: "OnPlay", quested: "OnQuest", challenged: "OnChallenge", banished: "OnBanished",
+};
+
+function watches(watch: Watch, owner: 0 | 1, ownUid: number, ev: GameEvent): boolean {
+  switch (watch) {
+    case "self": return ev.uid === ownUid;
+    case "ownOther": return ev.player === owner && ev.uid !== ownUid;
+    case "opposing": return ev.player !== owner;
+    case "any": return true;
   }
+}
+
+/**
+ * Record an event in the turn log and queue every triggered ability that watches it.
+ * `subject` is the card the event is about; it counts as a candidate even when no longer in play (banished).
+ */
+export function emit(state: GameState, ev: GameEvent, subject: CardInstance): void {
+  state.turnLog.push(ev);
+  const candidates: { owner: 0 | 1; card: CardInstance }[] = [];
+  for (const o of [state.active, other(state.active)]) {
+    for (const card of state.players[o].play) candidates.push({ owner: o, card });
+  }
+  if (ev.kind === "banished") candidates.push({ owner: ev.player, card: subject });
+  const wanted = triggerFor[ev.kind];
+  for (const { owner, card } of candidates) {
+    const def = getCard(card.defId);
+    const add = (name: string, steps: EffectStep[]): void => {
+      state.bag.push({ id: state.nextUid++, player: owner, sourceUid: card.uid, defId: card.defId, name, steps });
+    };
+    for (const ab of def.abilities) {
+      if (ab.trigger.kind !== wanted) continue;
+      const w = "watch" in ab.trigger ? ab.trigger.watch : undefined;
+      if (watches(w ?? "self", owner, card.uid, ev)) add(ab.name, ab.steps);
+    }
+    if (ev.kind === "quested" && ev.uid === card.uid && findKeyword(def, "Support")) {
+      add("Support", [{ effectId: "supportBoost", target: "ownOtherCharacter", optional: true }]);
+    }
+  }
+}
+
+/** Evaluate a step's condition against this turn's log. */
+export function conditionHolds(state: GameState, c: Condition, player: 0 | 1, sourceUid: number): boolean {
+  return state.turnLog.some((e) =>
+    e.kind === c.event &&
+    (c.who === "any" || (c.who === "self" ? e.player === player : e.player !== player)) &&
+    (c.cardType === undefined || e.cardType === c.cardType) &&
+    (!c.excludeSource || e.uid !== sourceUid));
 }
 
 /** Run resolution until it needs an answer, or there is nothing left to resolve. */
@@ -83,6 +122,7 @@ function runStep(state: GameState, f: EffectFrame): void {
     return;
   }
   const next = (): void => { f.index++; f.stage = "start"; delete f.target; };
+  if (step.condition && !conditionHolds(state, step.condition, f.player, f.sourceUid)) return next();
   const needsTarget = !!step.target && step.target !== "none";
   const options = needsTarget ? validTargets(state, f.player, step.target as AbilityTarget, f.sourceUid) : [];
   if (needsTarget && options.length === 0) return next(); // nothing to choose: the step does nothing
