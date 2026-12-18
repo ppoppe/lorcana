@@ -5,5 +5,8 @@
     "packages/engine/test",
     "packages/web/src",
     "scripts"
-  ]
+  ],
+  "compilerOptions": {
+    "jsx": "react-jsx"
+  }
 }

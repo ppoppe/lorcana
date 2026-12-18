@@ -1,0 +1,89 @@
+import { useState } from "react";
+import { other } from "../../engine/src/index";
+import { bots, decks } from "./data";
+import { CardView } from "./CardView";
+import type { Game, Setup } from "./game";
+
+const Seg = <T extends string | number>({ value, options, onChange }: { value: T; options: { id: T; label: string }[]; onChange: (v: T) => void }) => (
+  <div className="seg">{options.map((o) => <button key={String(o.id)} className={o.id === value ? "on" : ""} onClick={() => onChange(o.id)}>{o.label}</button>)}</div>
+);
+
+export function SetupScreen({ onStart }: { onStart: (s: Setup) => void }) {
+  const [mode, setMode] = useState<Setup["mode"]>("bot");
+  const [deck0, setDeck0] = useState(decks[0]?.id ?? "");
+  const [deck1, setDeck1] = useState(decks[1]?.id ?? decks[0]?.id ?? "");
+  const [bot, setBot] = useState(bots.find((b) => b.id !== "random")?.id ?? "random");
+  const [first, setFirst] = useState<Setup["first"]>("random");
+  const deckOpts = decks.map((d) => ({ id: d.id, label: `${d.name} (${d.ink.join("/")})` }));
+  const botInfo = bots.find((b) => b.id === bot);
+  return (
+    <div className="screen">
+      <h1>New game</h1>
+      <div className="form">
+        <span>Mode</span><Seg value={mode} onChange={setMode} options={[{ id: "bot", label: "Play vs Bot" }, { id: "pass", label: "Pass-and-Play" }]} />
+        <span>{mode === "bot" ? "Your deck" : "Player 1 deck"}</span><Seg value={deck0} onChange={setDeck0} options={deckOpts} />
+        <span>{mode === "bot" ? "Bot deck" : "Player 2 deck"}</span><Seg value={deck1} onChange={setDeck1} options={deckOpts} />
+        <span>{mode === "bot" ? "Bot style" : "Hint style"}</span>
+        <div><Seg value={bot} onChange={setBot} options={bots.map((b) => ({ id: b.id, label: b.name }))} /><div className="faint left">{botInfo?.description}</div></div>
+        <span>Who goes first</span>
+        <Seg value={String(first)} onChange={(v) => setFirst(v === "random" ? "random" : (Number(v) as 0 | 1))}
+          options={[{ id: "random", label: "Random" }, { id: "0", label: mode === "bot" ? "Me" : "Player 1" }, { id: "1", label: mode === "bot" ? "Bot" : "Player 2" }]} />
+      </div>
+      <div className="row">
+        <button className="bigbtn" onClick={() => onStart({ mode, deck0, deck1, bot, first, seed: Math.floor(Math.random() * 2 ** 31) })}>Start</button>
+      </div>
+    </div>
+  );
+}
+
+export function Curtain({ game }: { game: Game; }) {
+  const who = (game.acting + 1);
+  const s = game.state;
+  const reason = s.phase === "mulligan" && !s.pending ? "Opening hand" : s.pending && s.pending.player !== s.active ? "A choice for you" : `Turn ${s.turn}`;
+  return (
+    <>
+      <div className="lock">🔒</div>
+      <h1>Player {who}'s turn</h1>
+      <p>{reason}. Hand the iPad to Player {who}; the board stays hidden until they are ready.</p>
+    </>
+  );
+}
+
+export function Mulligan({ game, viewer, onDone }: { game: Game; viewer: 0 | 1; onDone: () => void }) {
+  const hand = game.state.players[viewer].hand;
+  const [out, setOut] = useState<number[]>([]);
+  const toggle = (uid: number): void => setOut(out.includes(uid) ? out.filter((u) => u !== uid) : [...out, uid]);
+  return (
+    <>
+      <h1>Opening hand</h1>
+      <p>Tap any cards you want to replace, then confirm. You only get one mulligan.</p>
+      <div className="mullrow">{hand.map((c) => <CardView key={c.uid} defId={c.defId} inst={c} state={game.state} size={14} cls={out.includes(c.uid) ? "out" : ""} onTap={() => toggle(c.uid)} />)}</div>
+      <button className="bigbtn" onClick={() => { game.act({ type: "MULLIGAN", uids: out }); onDone(); }}>{out.length ? `Replace ${out.length} and keep the rest` : `Keep all ${hand.length}`}</button>
+    </>
+  );
+}
+
+export function GameOver({ game, onRematch, onMenu }: { game: Game; onRematch: () => void; onMenu: () => void }) {
+  const s = game.state;
+  const w = s.winner ?? 0;
+  const human = game.botSeat === null ? `Player ${w + 1} wins` : w === game.botSeat ? "The bot wins" : "You win";
+  const download = (): void => {
+    const url = URL.createObjectURL(new Blob([game.logger.toJsonl()], { type: "application/jsonl" }));
+    const a = document.createElement("a");
+    a.href = url; a.download = `lorcana-${game.setup.seed}.jsonl`; a.click();
+    URL.revokeObjectURL(url);
+  };
+  const o = other(w);
+  return (
+    <>
+      <div className="trophy">🏆</div>
+      <h1>{human}, {s.players[w].lore} to {s.players[o].lore}</h1>
+      <p>Game ended on turn {s.turn}.</p>
+      <div className="row">
+        <button className="bigbtn" onClick={onRematch}>Rematch</button>
+        <button className="bigbtn alt" onClick={download}>Export match log</button>
+        <button className="bigbtn alt" onClick={onMenu}>Menu</button>
+      </div>
+    </>
+  );
+}

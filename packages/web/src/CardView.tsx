@@ -1,0 +1,85 @@
+import { useRef, useState } from "react";
+import type { CSSProperties, ReactNode } from "react";
+import { abilitiesOf, getCard, keywordsOf, lore, strength, willpower } from "../../engine/src/index";
+import type { CardInstance, GameState, Keyword } from "../../engine/src/index";
+
+const TYPE_EMOJI: Record<string, string> = { Character: "🎭", Action: "⚡", Song: "🎵", Item: "🔧", Location: "🏰" };
+export const kwText = (k: Keyword): string => {
+  switch (k.kind) {
+    case "Challenger": return `Challenger +${k.value}`;
+    case "Singer": return `Singer ${k.value}`;
+    case "Resist": return `Resist ${k.value}`;
+    case "Shift": return `Shift ${k.cost}`;
+    default: return k.kind;
+  }
+};
+
+/** Tap vs long-press (touch-first: no hover). A long press calls `onLong` and suppresses the tap. */
+export function usePress(onTap?: () => void, onLong?: () => void) {
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const long = useRef(false);
+  const clear = (): void => { if (timer.current) clearTimeout(timer.current); timer.current = null; };
+  return {
+    onPointerDown: () => { long.current = false; clear(); timer.current = setTimeout(() => { long.current = true; onLong?.(); }, 450); },
+    onPointerUp: () => { clear(); if (!long.current) onTap?.(); },
+    onPointerLeave: clear,
+    onPointerCancel: clear,
+    onContextMenu: (e: { preventDefault(): void }) => e.preventDefault(),
+  };
+}
+
+interface Props {
+  defId: string;
+  inst?: CardInstance;
+  state?: GameState; // with `inst`: shows current (modified) stats, keywords and damage
+  cls?: string;
+  faceDown?: boolean;
+  size?: number; // font-size in px; the card is 7.8em wide
+  onTap?: () => void;
+  onInspect?: () => void;
+  badge?: ReactNode;
+}
+
+/** A card drawn with a CSS frame. If `cards/<id>.webp` exists it covers the art window; otherwise the frame stands alone. */
+export function CardView({ defId, inst, state, cls = "", faceDown, size, onTap, onInspect, badge }: Props) {
+  const [img, setImg] = useState(true);
+  const press = usePress(onTap, onInspect);
+  const style: CSSProperties = { fontSize: size };
+  if (faceDown) return <div className={`card back ${cls}`} style={style} />;
+  const def = getCard(defId);
+  const live = inst && state;
+  const kws = live ? keywordsOf(state, inst) : def.keywords;
+  const str = live && def.strength !== undefined ? strength(state, inst) : def.strength;
+  const wil = live && def.willpower !== undefined ? willpower(state, inst) : def.willpower;
+  const lor = live && def.lore !== undefined ? lore(state, inst) : def.lore;
+  const classes = ["card", inst?.exerted ? "exerted" : "", inst && !inst.dry && def.type === "Character" ? "wet" : "", def.inkable ? "" : "uninkable", cls].join(" ");
+  const sub = def.type === "Character" ? kws.map(kwText).join(", ") : def.type === "Location" ? `Location · move ${def.moveCost ?? 0}` : def.type;
+  return (
+    <div className={classes} style={{ ...style, ["--c" as string]: `var(--${def.ink})` }} data-uid={inst?.uid} {...press}>
+      <div className="cost">{def.cost}</div>
+      <div className="art">
+        {TYPE_EMOJI[def.type]}
+        {img && <img src={`${import.meta.env.BASE_URL}cards/${def.id}.webp`} alt="" draggable={false} onError={() => setImg(false)} />}
+      </div>
+      <div className="nm">{def.name}</div>
+      <div className="kw">{sub || "\u00a0"}</div>
+      {str !== undefined && wil !== undefined ? <div className="stats"><b>⚔{str}</b><b>🛡{wil}</b></div> : <div className="stats" />}
+      {lor ? <div className="loreb">{lor}</div> : null}
+      {inst && inst.damage > 0 ? <div className="dmg">{inst.damage}</div> : null}
+      {inst?.under?.length ? <div className="under">+{inst.under.length}</div> : null}
+      {badge}
+    </div>
+  );
+}
+
+/** Rules text for the inspect view, from the card data. */
+export function rulesText(defId: string, state?: GameState, inst?: CardInstance): { title: string; lines: string[] } {
+  const def = getCard(defId);
+  const lines: string[] = [];
+  lines.push([def.type, `${def.cost} ink`, def.inkable ? "inkable" : "not inkable", def.classifications.join(" · ")].filter(Boolean).join(" · "));
+  if (def.strength !== undefined) lines.push(`${def.strength} strength · ${def.willpower ?? 0} willpower · ${def.lore ?? 0} lore`);
+  for (const k of state && inst ? keywordsOf(state, inst) : def.keywords) lines.push(kwText(k));
+  const kind: Record<string, string> = { On: "triggered", Static: "static", Activated: "activated", StartOfTurn: "start of turn", EndOfTurn: "end of turn" };
+  for (const a of state && inst ? abilitiesOf(state, inst) : def.abilities) lines.push(`${a.name} (${kind[a.trigger.kind] ?? a.trigger.kind})`);
+  return { title: def.fullName, lines };
+}

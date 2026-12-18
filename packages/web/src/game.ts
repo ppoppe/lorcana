@@ -1,0 +1,125 @@
+import { DecisionLogger, actingPlayer, chooseAction, createGame, findCard, getCard, legalActions, reduce } from "../../engine/src/index";
+import type { Action, GameState, ScoredAction, Strategy } from "../../engine/src/index";
+import { decks, hintBotId, makeBot } from "./data";
+
+export interface Setup {
+  mode: "bot" | "pass";
+  deck0: string;
+  deck1: string;
+  bot: string;
+  first: 0 | 1 | "random";
+  seed: number;
+}
+
+interface Snapshot { state: GameState; logLen: number; feedLen: number }
+
+const same = (a: Action, b: Action): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+export function cardName(state: GameState, uid: number): string {
+  const f = findCard(state, uid);
+  return f ? getCard(f.card.defId).fullName : "a card";
+}
+
+/** Plain-English description of an action taken in `state` (before it was applied). */
+export function describeAction(state: GameState, a: Action): string {
+  const n = (uid: number): string => cardName(state, uid);
+  switch (a.type) {
+    case "MULLIGAN": return a.uids.length ? `replaced ${a.uids.length} card${a.uids.length > 1 ? "s" : ""}` : "kept their hand";
+    case "INK_CARD": return `added ${n(a.uid)} to the inkwell`;
+    case "PLAY_CARD": return a.shiftOnto !== undefined ? `shifted ${n(a.uid)} onto ${n(a.shiftOnto)}` : `played ${n(a.uid)}${a.exerted ? " exerted" : ""}`;
+    case "QUEST": return `quested with ${n(a.uid)}`;
+    case "CHALLENGE": return `challenged ${n(a.defender)} with ${n(a.attacker)}`;
+    case "SING_SONG": return `sang ${n(a.songUid)} with ${n(a.singerUid)}`;
+    case "MOVE_TO_LOCATION": return `moved ${n(a.uid)} to ${n(a.locationUid)}`;
+    case "USE_ABILITY": return `used ${n(a.uid)}'s ability`;
+    case "RESOLVE_CHOICE": return a.uid === undefined ? "chose nothing" : `chose ${n(a.uid)}`;
+    case "CONFIRM": return a.accept ? "said yes" : "said no";
+    case "ORDER_BAG": return "ordered a trigger";
+    case "PASS_TURN": return "passed the turn";
+  }
+}
+
+/** One game in progress: state, undo history, decision log and (optionally) a bot. A plain class so the UI can subscribe to it. */
+export class Game {
+  state: GameState;
+  readonly logger: DecisionLogger;
+  readonly bot: Strategy | null;
+  readonly botSeat: 0 | 1 | null;
+  readonly hintBot: Strategy;
+  feed: string[] = [];
+  version = 0;
+  private history: Snapshot[] = [];
+  private listeners = new Set<() => void>();
+  private legalCache: { state: GameState; legal: Action[] } | null = null;
+
+  constructor(readonly setup: Setup) {
+    const d0 = decks.find((d) => d.id === setup.deck0), d1 = decks.find((d) => d.id === setup.deck1);
+    if (!d0 || !d1) throw new Error("Unknown deck");
+    const first = setup.first === "random" ? ((setup.seed & 1) as 0 | 1) : setup.first;
+    this.state = createGame([d0.cards, d1.cards], setup.seed, first);
+    this.botSeat = setup.mode === "bot" ? 1 : null;
+    this.bot = setup.mode === "bot" ? makeBot(setup.bot, setup.seed) : null;
+    this.hintBot = makeBot(hintBotId(setup.bot), setup.seed);
+    this.logger = new DecisionLogger({
+      seed: setup.seed, first, decks: [d0.cards, d1.cards],
+      players: ["human", setup.mode === "bot" ? `bot:${this.bot?.name ?? "?"}` : "human"],
+    });
+  }
+
+  subscribe = (fn: () => void): (() => void) => { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; };
+  getVersion = (): number => this.version;
+  private touch(): void { this.version++; for (const l of this.listeners) l(); }
+
+  get acting(): 0 | 1 { return actingPlayer(this.state); }
+  get over(): boolean { return this.state.phase === "gameOver"; }
+  get canUndo(): boolean { return this.history.length > 0; }
+
+  legal(): Action[] {
+    if (this.legalCache?.state !== this.state) this.legalCache = { state: this.state, legal: legalActions(this.state) };
+    return this.legalCache.legal;
+  }
+
+  /** Apply an action. Human moves can be undone until the turn passes or the bot moves. */
+  act(action: Action, byBot = false): void {
+    const legal = this.legal();
+    let idx = legal.findIndex((a) => same(a, action));
+    let logged = legal;
+    if (idx < 0 && action.type === "MULLIGAN" && this.state.phase === "mulligan") { // any subset of the hand may go back; `legal` lists only keep-all / replace-all
+      logged = [...legal, action];
+      idx = legal.length;
+    }
+    if (idx < 0) throw new Error(`Illegal action ${JSON.stringify(action)}`);
+    const before = this.state;
+    const who = this.acting;
+    const snap: Snapshot = { state: before, logLen: this.logger.lines.length, feedLen: this.feed.length };
+    this.logger.record(before, logged, idx);
+    this.state = reduce(before, action);
+    this.feed.push(`${this.label(who)} ${describeAction(before, action)}`);
+    if (byBot || action.type === "PASS_TURN" || action.type === "MULLIGAN" || this.state.turn !== before.turn) this.history = [];
+    else this.history.push(snap);
+    this.touch();
+  }
+
+  undo(): void {
+    const snap = this.history.pop();
+    if (!snap) return;
+    this.state = snap.state;
+    this.logger.lines.length = snap.logLen;
+    this.feed.length = snap.feedLen;
+    this.touch();
+  }
+
+  /** Let the bot make one move; returns false when it is not the bot's decision. */
+  botStep(): boolean {
+    if (!this.bot || this.botSeat === null || this.over || this.acting !== this.botSeat) return false;
+    this.act(chooseAction(this.bot, this.state), true);
+    return true;
+  }
+
+  hint(): ScoredAction[] {
+    if (this.over) return [];
+    return this.hintBot.evaluateActions(this.state, this.legal()).sort((a, b) => b.score - a.score);
+  }
+
+  label(p: 0 | 1): string { return this.botSeat === p ? "Bot" : this.botSeat !== null ? "You" : `Player ${p + 1}`; }
+}

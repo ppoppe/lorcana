@@ -1,0 +1,49 @@
+// Headless smoke test: [SHOT_DIR=dir] node packages/web/e2e/smoke.mjs  (needs `npm run build -w @lorcana/web` first). Prints one line per check.
+import { chromium, devices } from "playwright";
+import { spawn } from "node:child_process";
+
+const srv = spawn("npx", ["vite", "preview", "--port", "4173", "--strictPort"], { cwd: new URL("..", import.meta.url).pathname, stdio: "ignore" });
+await new Promise((r) => setTimeout(r, 2500));
+const errors = [];
+let failed = 0;
+const check = (name, ok) => { console.log(`${ok ? "ok  " : "FAIL"} ${name}`); if (!ok) failed++; };
+const browser = await chromium.launch();
+try {
+  const ctx = await browser.newContext({ ...devices["iPad (gen 7) landscape"], hasTouch: true });
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+  await page.goto("http://localhost:4173/");
+  await page.getByText("Start", { exact: true }).click();
+  // the bot may mulligan first; wait for our screen
+  await page.getByText("Opening hand").waitFor();
+  check("mulligan screen shows 7 cards", (await page.locator(".mullrow .card").count()) === 7);
+  await page.locator(".mullrow .card").first().tap();
+  check("tap marks a card for replacement", (await page.locator(".mullrow .card.out").count()) === 1);
+  await page.getByText(/Replace 1/).click();
+  await page.locator(".hand .card").first().waitFor();
+  // wait until it is our turn (bot may go first)
+  await page.waitForFunction(() => document.querySelector(".phase")?.textContent?.includes("Your turn"), null, { timeout: 15000 });
+  check("board shows 7 cards in hand (or 8 after draw)", [7, 8].includes(await page.locator(".hand .card").count()));
+  const inkBefore = await page.locator(".mat.me .inkcards i").count();
+  await page.locator(".hand .card.can").first().tap();
+  check("tapping a playable card opens the action sheet", await page.locator(".sheet").isVisible());
+  await page.getByText("Add to inkwell").click();
+  check("inkwell grew by one", (await page.locator(".mat.me .inkcards i").count()) === inkBefore + 1);
+  await page.locator(".hand .card").first().dispatchEvent("pointerdown");
+  await page.waitForTimeout(600);
+  await page.locator(".hand .card").first().dispatchEvent("pointerup");
+  check("long-press opens inspect", await page.locator(".inspect").isVisible());
+  await page.locator(".scrim").click({ position: { x: 8, y: 8 } });
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/board.png` });
+  await page.getByRole("button", { name: "💡 Hint" }).click();
+  check("hint lists ranked moves", (await page.locator(".hrow").count()) > 0);
+  await page.getByRole("button", { name: "Pass turn" }).click();
+  if (await page.getByText("Pass the turn?").isVisible()) await page.getByText("Pass turn").last().click();
+  await page.waitForFunction(() => document.querySelector(".phase")?.textContent?.includes("Your turn"), null, { timeout: 20000 });
+  check("bot took its turn and play returned to us", true);
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/board2.png` });
+  check("no console/page errors", errors.length === 0);
+  if (errors.length) console.log(errors.slice(0, 3).join("\n"));
+} catch (e) { failed++; console.log("FAIL", String(e).split("\n")[0]); if (errors.length) console.log(errors.slice(0, 3).join("\n")); }
+finally { await browser.close(); srv.kill(); process.exit(failed ? 1 : 0); }
