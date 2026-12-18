@@ -14,3 +14,4 @@ export * from "./cards/helpers";
 export * from "./cards/tier1-ready";
 export * from "./cards/tier1-modifiers";
 export * from "./cards/tier1-more";
+export * from "./cards/tier2";

@@ -1,10 +1,10 @@
 import { getCard } from "./registry";
-import { advance, answerPending, emit, startAbility, startAction } from "./resolver";
+import { advance, answerPending, emit, queueTurnTriggers, startAbility, startAction } from "./resolver";
 import { shuffle } from "./rng";
-import { abilitiesOf, actionCost, cost, expireModifiers, getKeyword, hasFlag, hasKeyword, lore, playPrice, strength, willpower } from "./derived";
+import { abilitiesOf, actionCost, cost, expireModifiers, getKeyword, hasFlag, hasKeyword, lore, playDiscount, playPrice, strength, willpower } from "./derived";
 import { findCard, findKeyword, other } from "./util";
 import type {
-  Action, CardDefinition, CardInstance, GameState, PendingChoice, PlayerState,
+  Action, CardDefinition, CardInstance, GameEvent, GameState, PendingChoice, PlayerState,
 } from "./types";
 
 export const LORE_TO_WIN = 20;
@@ -26,7 +26,7 @@ export function createGame(
     turn: 1, active: first, phase: "mulligan",
     players: [newPlayer(), newPlayer()],
     nextUid: 1, rngState: seed >>> 0, winner: null,
-    pending: null, frames: [], modifiers: [], turnLog: [], bag: [], bagPlayer: null,
+    pending: null, frames: [], modifiers: [], turnLog: [], bag: [], bagPlayer: null, playDiscounts: [], passing: false,
   };
   for (const p of [0, 1] as const) {
     const pl = state.players[p];
@@ -74,6 +74,20 @@ function startTurn(state: GameState, skipDraw: boolean): void {
     if (getCard(c.defId).type === "Location") gainLore(state, p, lore(state, c)); // Set: derived lore
   }
   if (!skipDraw && state.phase !== "gameOver") draw(state, p, 1);
+  queueTurnTriggers(state, p, "StartOfTurn");
+}
+
+/** The turn actually changes hands (after end-of-turn triggers have resolved). */
+export function finishTurn(state: GameState): void {
+  const p = state.active;
+  state.passing = false;
+  expireModifiers(state, "endOfTurn"); // "this turn" effects end
+  expireModifiers(state, { endOfTurnOf: p }); // "during their next turn" effects end
+  state.turnLog = [];
+  state.playDiscounts = [];
+  state.active = other(p);
+  state.turn += 1;
+  startTurn(state, false);
 }
 
 /** Who must act now (mulligan order: starting player first). */
@@ -135,13 +149,19 @@ function planAction(state: GameState, p: 0 | 1, a: Action): Cost | undefined {
     case "PLAY_CARD": {
       const c = find(pl.hand, a.uid);
       if (!c || (a.exerted && !canEnterExerted(getCard(c.defId)))) return undefined;
+      if (a.shiftOnto !== undefined) { // Shift: pay the Shift cost instead, onto your own character with the same name
+        const base = find(pl.play, a.shiftOnto);
+        const shift = findKeyword(getCard(c.defId), "Shift");
+        if (!shift || a.exerted || !base || !isChar(base) || getCard(base.defId).name !== getCard(c.defId).name) return undefined;
+        return mkCost(state, p, { ink: Math.max(0, shift.cost - playDiscount(state, c)) });
+      }
       return mkCost(state, p, { ink: playPrice(state, c) });
     }
     case "SING_SONG": {
       const song = find(pl.hand, a.songUid);
       const singer = find(pl.play, a.singerUid);
       if (!song || !singer || getCard(song.defId).type !== "Song" || !isChar(singer)) return undefined;
-      if (singValue(state, singer) < cost(state, song)) return undefined;
+      if (singValue(state, singer) < cost(state, song) || mustQuest(state, p, singer)) return undefined;
       return mkCost(state, p, { exert: [singer.uid] });
     }
     case "QUEST": {
@@ -152,7 +172,7 @@ function planAction(state: GameState, p: 0 | 1, a: Action): Cost | undefined {
     case "CHALLENGE": {
       const at = find(pl.play, a.attacker);
       const d = find(opp.play, a.defender);
-      if (!at || !d || !canChallenge(state, p, at, d)) return undefined;
+      if (!at || !d || !canChallenge(state, p, at, d) || mustQuest(state, p, at)) return undefined;
       return mkCost(state, p, { ink: actionCost(state, at, "challenge"), exert: [at.uid], wetOk: hasKeyword(state, at, "Rush") });
     }
     case "MOVE_TO_LOCATION": {
@@ -164,14 +184,19 @@ function planAction(state: GameState, p: 0 | 1, a: Action): Cost | undefined {
     case "USE_ABILITY": {
       const c = find(pl.play, a.uid);
       const t = c && abilitiesOf(state, c)[a.abilityIndex]?.trigger;
-      if (!c || !t || t.kind !== "Activated") return undefined;
+      if (!c || !t || t.kind !== "Activated" || (t.exert && mustQuest(state, p, c))) return undefined;
       return mkCost(state, p, { ink: t.inkCost, exert: t.exert ? [c.uid] : [] });
     }
     case "PASS_TURN":
-      return FREE;
+      return pl.play.some((c) => mustQuest(state, p, c)) ? undefined : FREE;
     default:
       return undefined;
   }
+}
+
+/** "Must quest if able": the card has the flag and can still quest, so it may do nothing else, and the turn can't end. */
+function mustQuest(state: GameState, p: 0 | 1, c: CardInstance): boolean {
+  return isChar(c) && hasFlag(state, c, "mustQuest") && !!planAction(state, p, { type: "QUEST", uid: c.uid });
 }
 
 function canChallenge(state: GameState, p: 0 | 1, a: CardInstance, d: CardInstance): boolean {
@@ -222,6 +247,7 @@ export function legalActions(state: GameState): Action[] {
     add({ type: "INK_CARD", uid: c.uid });
     add({ type: "PLAY_CARD", uid: c.uid });
     if (canEnterExerted(def)) add({ type: "PLAY_CARD", uid: c.uid, exerted: true });
+    if (findKeyword(def, "Shift")) for (const b of pl.play) add({ type: "PLAY_CARD", uid: c.uid, shiftOnto: b.uid });
     if (def.type === "Song") for (const s of pl.play) add({ type: "SING_SONG", songUid: c.uid, singerUid: s.uid });
   }
   for (const c of pl.play) {
@@ -253,7 +279,9 @@ export function moveCard(
     for (const x of pl.play) if (x.atLocation === uid) x.atLocation = null;
     state.modifiers = state.modifiers.filter((m) => m.uid !== uid);
   }
-  const fresh: CardInstance = { ...f.card, exerted: false, damage: 0, dry: true, atLocation: null };
+  const { under, ...bare } = f.card; // cards shifted underneath go to the discard with it
+  if (under) pl.discard.push(...under);
+  const fresh: CardInstance = { ...bare, exerted: false, damage: 0, dry: true, atLocation: null };
   if (to === "deck" && position === "top") pl.deck.unshift(fresh);
   else pl[to].push(fresh);
   return fresh;
@@ -292,15 +320,24 @@ export function reduce(prev: GameState, action: Action): GameState {
 }
 
 /** Put a card from hand into play (or resolve it, for actions and songs) and announce it. One path for every way to play. */
-function playCard(state: GameState, p: 0 | 1, uid: number, exerted: boolean): void {
+function playCard(state: GameState, p: 0 | 1, uid: number, exerted: boolean, paid?: number, shiftOnto?: number): void {
   const pl = state.players[p];
   const c = find(pl.hand, uid) as CardInstance;
   const type = getCard(c.defId).type;
   pl.hand = pl.hand.filter((x) => x.uid !== uid);
   let subject = c;
   if (type === "Action" || type === "Song") startAction(state, p, c);
-  else { subject = { ...c, dry: false, exerted }; pl.play.push(subject); } // wet ink
-  emit(state, { kind: "played", player: p, uid, defId: c.defId, cardType: type }, subject);
+  else if (shiftOnto !== undefined) { // takes the place of the character it shifts onto, keeping its state
+    const i = pl.play.findIndex((x) => x.uid === shiftOnto);
+    const { under, ...base } = pl.play[i] as CardInstance;
+    subject = { ...c, exerted: base.exerted, damage: base.damage, dry: base.dry, atLocation: base.atLocation, under: [...(under ?? []), base as CardInstance] };
+    pl.play[i] = subject;
+    for (const m of state.modifiers) if (m.uid === shiftOnto) m.uid = uid;
+    for (const x of pl.play) if (x.atLocation === shiftOnto) x.atLocation = uid;
+  } else { subject = { ...c, dry: false, exerted }; pl.play.push(subject); } // wet ink
+  const ev: GameEvent = { kind: "played", player: p, uid, defId: c.defId, cardType: type };
+  if (paid !== undefined) ev.paid = paid;
+  emit(state, ev, subject);
 }
 
 function apply(state: GameState, action: Action): void {
@@ -328,6 +365,7 @@ function apply(state: GameState, action: Action): void {
 
   const price = planAction(state, p, action);
   if (!price) throw new Error(`Illegal action: ${action.type}`);
+  const discountUsed = action.type === "PLAY_CARD" && playDiscount(state, find(pl.hand, action.uid) as CardInstance) > 0;
   pay(state, p, price);
 
   switch (action.type) {
@@ -336,7 +374,14 @@ function apply(state: GameState, action: Action): void {
       pl.inkedThisTurn = true;
       return;
     }
-    case "PLAY_CARD": return playCard(state, p, action.uid, !!action.exerted);
+    case "PLAY_CARD": {
+      if (discountUsed) { // the one-shot discount applies to this card, and is spent
+        const type = getCard((find(pl.hand, action.uid) as CardInstance).defId).type;
+        const i = state.playDiscounts.findIndex((d) => d.player === p && d.types.includes(type));
+        if (i >= 0) state.playDiscounts.splice(i, 1);
+      }
+      return playCard(state, p, action.uid, !!action.exerted, price.ink, action.shiftOnto);
+    }
     case "SING_SONG": return playCard(state, p, action.songUid, false);
     case "QUEST": {
       const c = find(pl.play, action.uid) as CardInstance;
@@ -365,11 +410,8 @@ function apply(state: GameState, action: Action): void {
       return;
     }
     case "PASS_TURN": {
-      expireModifiers(state, "endOfTurn"); // "this turn" effects end
-      state.turnLog = [];
-      state.active = o;
-      state.turn += 1;
-      startTurn(state, false);
+      state.passing = true; // end-of-turn triggers resolve first; `advance` then calls finishTurn
+      queueTurnTriggers(state, p, "EndOfTurn");
       return;
     }
     default:

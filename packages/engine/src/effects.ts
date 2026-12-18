@@ -1,7 +1,8 @@
 import { banishCard, dealDamage, draw, gainLore, moveCard } from "./game";
 import { getCard, registerEffect } from "./registry";
 import { addModifier, matchesCard, strength } from "./derived";
-import { findCard, locate } from "./util";
+import { findCard, locate, other } from "./util";
+import type { Expiry } from "./types";
 
 /** Built-in effect library. Params are typed per effect id in EffectParamsMap. */
 registerEffect("draw", (s, c) => draw(s, c.player, c.params.n));
@@ -28,8 +29,13 @@ registerEffect("returnToHand", (s, c) => {
 
 /** One effect for every timed modifier: stats, granted keywords, restrictions, extra costs. */
 registerEffect("addMod", (s, c) => {
-  const expires = c.params.until === "nextTurn" ? { until: "startOfTurn" as const, player: c.player } : { until: "endOfTurn" as const };
-  for (const uid of c.targets) addModifier(s, uid, c.sourceUid, c.params.mod, expires);
+  for (const uid of c.targets) {
+    const owner = locate(s, uid)?.p ?? c.player;
+    const expires: Expiry = c.params.until === "nextTurn" ? { until: "startOfTurn", player: c.player }
+      : c.params.until === "theirNextTurn" ? { until: "endOfTurnOf", player: owner }
+      : { until: "endOfTurn" };
+    addModifier(s, uid, c.sourceUid, c.params.mod, expires);
+  }
 });
 
 /** Support: add the source character's strength to the chosen character's strength this turn. */
@@ -56,4 +62,43 @@ registerEffect("lookTopPick", (s, c) => {
     return;
   }
   s.pending = { kind: "pickFromTop", player: c.player, sourceUid: c.sourceUid, n, options };
+});
+
+registerEffect("exert", (s, c) => {
+  for (const uid of c.targets) { const t = locate(s, uid); if (t) t.card.exerted = true; }
+});
+
+/** "Each opponent loses N lore." */
+registerEffect("loseLore", (s, c) => {
+  const opp = s.players[other(c.player)];
+  opp.lore = Math.max(0, opp.lore - c.params.n);
+});
+
+/** Put the top card of your deck into your discard and remember its type for "milled" conditions. */
+registerEffect("mill", (s, c) => {
+  const top = s.players[c.player].deck[0];
+  const frame = s.frames[s.frames.length - 1];
+  if (!top || !frame) return;
+  moveCard(s, top.uid, "discard");
+  frame.milled = getCard(top.defId).type;
+});
+
+registerEffect("discardToDeck", (s, c) => {
+  for (const uid of c.targets) if (findCard(s, uid)?.zone === "discard") moveCard(s, uid, "deck", "top");
+});
+
+/** "You pay 1 less for the next character you play this turn." Ends with the turn or when used. */
+registerEffect("discountNext", (s, c) => {
+  s.playDiscounts.push({ player: c.player, ink: c.params.ink, types: c.params.types, sourceUid: c.sourceUid });
+});
+
+registerEffect("bounce", (s, c) => {
+  for (const uid of c.targets) {
+    const t = locate(s, uid);
+    if (!t) continue;
+    const isClass = !c.params.draw?.ifClass || getCard(t.card.defId).classifications.includes(c.params.draw.ifClass);
+    moveCard(s, uid, "hand");
+    const d = c.params.draw;
+    if (d && isClass) draw(s, d.who === "owner" ? t.p : c.player, d.n);
+  }
 });

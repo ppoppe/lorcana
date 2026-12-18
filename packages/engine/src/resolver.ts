@@ -10,8 +10,8 @@
  */
 import { getCard, runEffect } from "./registry";
 import { abilitiesOf, conditionHolds, eventMatches, hasKeyword, matchesCard } from "./derived";
-import { checkGameState, moveCard } from "./game";
-import { findCard, other } from "./util";
+import { checkGameState, finishTurn, moveCard } from "./game";
+import { findCard, locate, other } from "./util";
 import type {
   AbilityTrigger, Action, BagEntry, CardInstance, EffectFrame, EffectStep, GameEvent,
   GameState, TargetFilter,
@@ -27,7 +27,7 @@ export function validTargets(state: GameState, p: 0 | 1, f: TargetFilter, source
   for (const side of [p, other(p)]) {
     for (const c of state.players[side][zone]) {
       if (!matchesCard(state, f, c, side, who, zone === "play" ? ["Character"] : undefined)) continue;
-      if (zone === "play" && side !== p && hasKeyword(state, c, "Ward")) continue;
+      if (zone === "play" && side !== p && !f.all && hasKeyword(state, c, "Ward")) continue;
       out.push(c.uid);
     }
   }
@@ -39,10 +39,11 @@ const chooserOf = (f: EffectFrame, t: TargetFilter): 0 | 1 =>
   t.chooser === "owner" && t.side === "opposing" ? other(f.player) : f.player;
 
 export function pushFrame(
-  state: GameState, p: 0 | 1, sourceUid: number, name: string, steps: EffectStep[], discardCard?: CardInstance,
+  state: GameState, p: 0 | 1, sourceUid: number, name: string, steps: EffectStep[], discardCard?: CardInstance, eventUid?: number,
 ): void {
   const frame: EffectFrame = { player: p, sourceUid, name, steps, index: 0, stage: "start", prevRan: false };
   if (discardCard) frame.discardCard = discardCard;
+  if (eventUid !== undefined) frame.eventUid = eventUid;
   state.frames.push(frame);
 }
 
@@ -72,10 +73,19 @@ export function emit(state: GameState, ev: GameEvent, subject: CardInstance): vo
   if (ev.kind === "banished") candidates.push({ owner: ev.player, card: subject });
   for (const { owner, card } of candidates) {
     const add = (name: string, steps: EffectStep[]): void => {
-      state.bag.push({ id: state.nextUid++, player: owner, sourceUid: card.uid, defId: card.defId, name, steps });
+      state.bag.push({ id: state.nextUid++, player: owner, sourceUid: card.uid, defId: card.defId, name, steps, eventUid: ev.uid });
     };
     for (const ab of abilitiesOf(state, card)) {
       if (ab.trigger.kind === "On" && eventMatches(state, ab.trigger.event, ev, owner, card.uid)) add(ab.name, ab.steps);
+    }
+  }
+}
+
+/** Queue every ability of the player's cards in play with this trigger ("at the start / end of your turn"). */
+export function queueTurnTriggers(state: GameState, p: 0 | 1, kind: "StartOfTurn" | "EndOfTurn"): void {
+  for (const card of state.players[p].play) {
+    for (const ab of abilitiesOf(state, card)) {
+      if (ab.trigger.kind === kind) state.bag.push({ id: state.nextUid++, player: p, sourceUid: card.uid, defId: card.defId, name: ab.name, steps: ab.steps });
     }
   }
 }
@@ -87,7 +97,9 @@ export function advance(state: GameState): void {
     if (state.pending || state.phase === "gameOver") return;
     const top = state.frames[state.frames.length - 1];
     if (top) runStep(state, top);
-    else if (!takeFromBag(state)) return;
+    else if (takeFromBag(state)) continue;
+    else if (state.passing) finishTurn(state); // end-of-turn triggers are done: the turn passes
+    else return;
   }
   throw new Error("Effect resolution did not terminate");
 }
@@ -101,19 +113,29 @@ function runStep(state: GameState, f: EffectFrame): void {
   }
   const skip = (): void => { f.index++; f.stage = "start"; f.prevRan = false; delete f.target; };
   if (step.ifPrevious && !f.prevRan) return skip();
+  if (step.unlessPrevious && f.prevRan) return skip();
   if (step.condition && !conditionHolds(state, step.condition, f.player, f.sourceUid)) return skip();
   const run = (targets: number[]): void => {
     f.index++; f.stage = "start"; f.prevRan = true; delete f.target; // move on first: the effect may set a pending choice or push a frame
     if (targets.length > 0) f.last = targets;
     runEffect(state, step, { player: f.player, sourceUid: f.sourceUid, targets });
   };
-  if (step.target === "previous") { // same target(s) as the last targeted step
-    const live = (f.last ?? []).filter((u) => findCard(state, u));
-    if (live.length === 0) return skip();
-    return run(live);
-  }
   const filter = typeof step.target === "object" ? step.target : undefined;
   const options = filter ? validTargets(state, f.player, filter, f.sourceUid) : [];
+  // Targets that need no choice: the last step's, the source card, the triggering card, or "all matching".
+  let fixed: number[] | undefined;
+  if (step.target === "previous") fixed = (f.last ?? []).filter((u) => findCard(state, u));
+  else if (step.target === "self") fixed = locate(state, f.sourceUid) ? [f.sourceUid] : [];
+  else if (step.target === "trigger") fixed = f.eventUid !== undefined && findCard(state, f.eventUid) ? [f.eventUid] : [];
+  else if (filter?.all) fixed = options;
+  if (fixed) {
+    if (fixed.length === 0) return skip();
+    if (step.optional && f.stage === "start") {
+      state.pending = { kind: "confirm", player: f.player, sourceUid: f.sourceUid, name: f.name };
+      return;
+    }
+    return run(fixed);
+  }
   if (filter && options.length === 0) return skip(); // nothing to choose: the step does nothing
   if (step.optional && f.stage === "start") {
     state.pending = { kind: "confirm", player: f.player, sourceUid: f.sourceUid, name: f.name };
@@ -148,7 +170,7 @@ function startFromBag(state: GameState, id: number): void {
   const e = state.bag.find((x) => x.id === id);
   if (!e) throw new Error("No such bag entry");
   state.bag = state.bag.filter((x) => x.id !== id);
-  pushFrame(state, e.player, e.sourceUid, e.name, e.steps);
+  pushFrame(state, e.player, e.sourceUid, e.name, e.steps, undefined, e.eventUid);
 }
 
 /** Apply the player's answer to `state.pending`. */

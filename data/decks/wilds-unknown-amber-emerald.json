@@ -1,0 +1,37 @@
+{
+  "name": "Playful Teamwork",
+  "set": "Wilds Unknown starter",
+  "ink": [
+    "Amber",
+    "Emerald"
+  ],
+  "cards": {
+    "julieta-madrigal-caring-baker": 3,
+    "rc-remote-controlled-car": 3,
+    "the-queen-evil-ruler": 3,
+    "woody-waiting-for-a-friend": 3,
+    "buzz-lightyear-space-ranger": 3,
+    "hamm-piggy-bank": 1,
+    "merida-defiant-daughter": 3,
+    "pluto-vigilant-traveler": 2,
+    "rex-protective-dinosaur": 1,
+    "bo-peep-caring-shepherd": 2,
+    "bullseye-loyal-horse": 3,
+    "buzz-lightyear-on-the-way": 1,
+    "hamish-hubert-harris-troublemaking-triplets": 3,
+    "jessie-lively-cowgirl": 1,
+    "lenny-toy-binoculars": 1,
+    "peter-pan-searching-far-and-wide": 2,
+    "agustin-madrigal-exceptionally-kind": 3,
+    "woody-leader-of-the-toys": 3,
+    "donald-duck-distracted-traveler": 3,
+    "lord-macguffin-clever-swordsman": 2,
+    "merida-gifted-archer": 1,
+    "tod-nimble-fox": 2,
+    "chip-team-player": 2,
+    "safety-rope": 2,
+    "this-growing-pressure": 3,
+    "strange-things": 3,
+    "andys-room-home-base": 1
+  }
+}

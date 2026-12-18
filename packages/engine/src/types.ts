@@ -30,6 +30,7 @@ export interface CardFilter {
   minWillpower?: number; // printed + timed (statics not counted)
   maxCost?: number;
   hasKeyword?: Keyword["kind"]; // printed + timed (statics not counted)
+  atSource?: boolean; // "here": at the location that is the ability's own card
 }
 
 /** An event pattern: used by triggers (the current event) and conditions (this turn's log). */
@@ -38,6 +39,8 @@ export interface EventFilter {
   subject: CardFilter; // the card the event is about (the attacker for challenges)
   defender?: CardFilter; // challenges: the defender
   inChallenge?: boolean; // banishes: only those caused by challenge damage
+  maxPaid?: number; // played: only when the ink actually paid was at most this (songs sung pay nothing and don't count)
+  turn?: "own" | "opposing"; // only during the controller's own turn / an opponent's turn
 }
 
 export type AbilityTrigger =
@@ -49,14 +52,16 @@ export type AbilityTrigger =
 
 /** Which cards a step may choose. */
 export interface TargetFilter extends CardFilter {
-  zone?: "play" | "hand"; // default "play"
+  zone?: "play" | "hand" | "discard"; // default "play"
+  all?: boolean; // every matching card, no choice (and Ward does not apply)
   chooser?: "owner"; // the cards' owner chooses (opponent discards), instead of the ability's controller
 }
 /** "previous" reuses the target of the last targeted step of the same ability ("they can't quest"). */
-export type TargetSpec = "none" | "previous" | TargetFilter;
+/** "self" = the ability's own card; "trigger" = the card the triggering event was about. */
+export type TargetSpec = "none" | "previous" | "self" | "trigger" | TargetFilter;
 
 export type StatName = "strength" | "willpower" | "lore" | "cost";
-export type FlagName = "cantQuest" | "cantChallenge";
+export type FlagName = "cantQuest" | "cantChallenge" | "mustQuest";
 
 /** A change to a card: stats, a granted keyword, or a restriction. Used by timed modifiers and static abilities. */
 export type Mod =
@@ -64,9 +69,10 @@ export type Mod =
   | { kind: "keyword"; keyword: Keyword }
   | { kind: "flag"; flag: FlagName }
   | { kind: "actionCost"; action: "quest" | "challenge"; ink: number } // pay extra ink each time
-  | { kind: "discount"; ink: number }; // pay less to play (the card's cost is unchanged)
+  | { kind: "discount"; ink: number } // pay less to play (the card's cost is unchanged)
+  | { kind: "grant"; ability: AbilityDef }; // gains an ability (e.g. "gain 'whenever this character challenges ...'")
 
-export type Expiry = { until: "endOfTurn" } | { until: "startOfTurn"; player: 0 | 1 };
+export type Expiry = { until: "endOfTurn" } | { until: "startOfTurn"; player: 0 | 1 } | { until: "endOfTurnOf"; player: 0 | 1 };
 
 /** A timed modifier on one card ("this turn", "until the start of your next turn"). */
 export interface Modifier {
@@ -94,16 +100,19 @@ export interface GameEvent {
   cardType: CardType;
   target?: number; // challenged: the defender's uid
   inChallenge?: boolean; // banished: by challenge damage
+  paid?: number; // played: ink paid (absent when sung)
 }
 
 /** An "if" on a step, checked when the step resolves. */
 export type Condition =
   | { kind: "eventThisTurn"; event: EventFilter }
-  | { kind: "exists"; filter: CardFilter } // a matching card is in play (characters unless `types` says otherwise)
+  | { kind: "exists"; filter: CardFilter; min?: number; exactly?: number } // matching cards in play (characters unless `types` says otherwise); default: at least 1
+  | { kind: "milled"; types: CardType[] } // the card put into the discard by this ability's "mill" step was one of these
   | { kind: "sourceExerted" }; // the ability's own card is exerted (it entered exerted)
 
 /** How long a timed modifier lasts: "nextTurn" = until the start of the controller's next turn. */
-export type Duration = "endOfTurn" | "nextTurn";
+/** "theirNextTurn" = until the end of the next turn of the chosen card's owner. */
+export type Duration = "endOfTurn" | "nextTurn" | "theirNextTurn";
 
 /** Effect id -> its params (`undefined` = none). An interface so extensions can add effects. */
 export interface EffectParamsMap {
@@ -118,10 +127,18 @@ export interface EffectParamsMap {
   supportBoost: undefined;
   lookTopPick: { n: number; take: CardFilter[] }; // may take one card matching any filter
   addMod: { mod: Mod; until: Duration };
+  exert: undefined;
+  loseLore: { n: number }; // each opponent loses lore
+  mill: undefined; // the top card of your deck goes to your discard; its type is kept for "milled" conditions
+  discardToDeck: undefined; // the chosen card in your discard goes on top of your deck
+  discountNext: { ink: number; types: CardType[] }; // the next card of these types you play this turn costs less
+  /** Return the chosen card to its owner's hand; optionally someone draws (`who`), only if the card had `ifClass`. */
+  bounce: { draw?: { n: number; who: "owner" | "controller"; ifClass?: string } };
 }
 
 interface StepBase {
   target?: TargetSpec; // chosen when the step resolves; Ward blocks opposing choices
+  unlessPrevious?: boolean; // the opposite: only when the previous step did not run ("choose one")
   ifPrevious?: boolean; // "if you do": only runs when the previous step actually ran (not skipped or declined)
   optional?: boolean; // "you may": the player is asked to confirm first
   condition?: Condition; // if false when the step resolves, the step does nothing
@@ -146,6 +163,7 @@ export interface BagEntry {
   defId: string;
   name: string;
   steps: EffectStep[];
+  eventUid?: number;
 }
 
 /** An ability or action being resolved. Frames form a stack, so nested effects finish first. */
@@ -159,6 +177,8 @@ export interface EffectFrame {
   prevRan: boolean; // did the previous step run (for "if you do")
   target?: number;
   last?: number[]; // targets of the last step that chose any, for target "previous"
+  eventUid?: number; // triggered abilities: the card the event was about (target "trigger")
+  milled?: CardType; // type of the card put into the discard by a "mill" step
   discardCard?: CardInstance; // an action/song goes to the discard once it has finished resolving
 }
 
@@ -190,6 +210,7 @@ export interface CardInstance {
   damage: number;
   dry: boolean; // false = "wet" ink (played this turn)
   atLocation: number | null; // uid of location
+  under?: CardInstance[]; // cards shifted onto: they leave play with this card
 }
 
 export interface PlayerState {
@@ -226,7 +247,11 @@ export interface GameState {
   turnLog: GameEvent[]; // events this turn, cleared when the turn passes
   bag: BagEntry[];
   bagPlayer: 0 | 1 | null; // player currently resolving from the bag
+  playDiscounts: PlayDiscount[]; // "the next character you play costs 1 less", until used or end of turn
+  passing: boolean; // PASS_TURN is waiting for end-of-turn triggers to resolve
 }
+
+export interface PlayDiscount { player: 0 | 1; ink: number; types: CardType[]; sourceUid: number }
 
 export type Action =
   | { type: "MULLIGAN"; uids: number[] } // empty = keep hand

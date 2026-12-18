@@ -17,8 +17,10 @@ const SUPPORT: AbilityDef = {
 
 /** A card's abilities: printed ones plus those its keywords stand for (Support is a quest trigger). */
 export function abilitiesOf(state: GameState, card: CardInstance): AbilityDef[] {
-  const out = getCard(card.defId).abilities;
-  return keywordsOf(state, card, false).some((k) => k.kind === "Support") ? [...out, SUPPORT] : out;
+  const out = [...getCard(card.defId).abilities];
+  for (const m of modsFor(state, card, false)) if (m.kind === "grant") out.push(m.ability);
+  if (keywordsOf(state, card, false).some((k) => k.kind === "Support")) out.push(SUPPORT);
+  return out;
 }
 
 /** `statics: false` skips static abilities (used inside conditions so they cannot recurse). */
@@ -65,7 +67,16 @@ export const cost = (state: GameState, card: CardInstance): number => stat(state
 export function playPrice(state: GameState, card: CardInstance): number {
   let v = cost(state, card);
   for (const m of modsFor(state, card, true)) if (m.kind === "discount") v -= m.ink;
-  return Math.max(0, v);
+  return Math.max(0, v - playDiscount(state, card));
+}
+
+/** The player-level "next character you play costs less" discount that would apply to this card now. */
+export function playDiscount(state: GameState, card: CardInstance): number {
+  const owner = findCard(state, card.uid)?.p;
+  const type = getCard(card.defId).type;
+  let n = 0;
+  for (const d of state.playDiscounts) if (d.player === owner && d.types.includes(type)) n += d.ink;
+  return n;
 }
 
 export function keywordsOf(state: GameState, card: CardInstance, statics = true): Keyword[] {
@@ -88,11 +99,12 @@ export function addModifier(state: GameState, uid: number, sourceUid: number, mo
   state.modifiers.push({ id: state.nextUid++, uid, sourceUid, mod, expires });
 }
 
-export function expireModifiers(state: GameState, ending: "endOfTurn" | { startOfTurnOf: 0 | 1 }): void {
-  state.modifiers = state.modifiers.filter((m) =>
-    ending === "endOfTurn"
-      ? m.expires.until !== "endOfTurn"
-      : !(m.expires.until === "startOfTurn" && m.expires.player === ending.startOfTurnOf));
+export function expireModifiers(state: GameState, ending: "endOfTurn" | { startOfTurnOf: 0 | 1 } | { endOfTurnOf: 0 | 1 }): void {
+  state.modifiers = state.modifiers.filter((m) => {
+    if (ending === "endOfTurn") return m.expires.until !== "endOfTurn";
+    if ("startOfTurnOf" in ending) return !(m.expires.until === "startOfTurn" && m.expires.player === ending.startOfTurnOf);
+    return !(m.expires.until === "endOfTurnOf" && m.expires.player === ending.endOfTurnOf);
+  });
 }
 
 /** Who is asking: the ability's controller and its own card. Sides in filters are relative to this. */
@@ -115,6 +127,7 @@ export function matchesCard(
   if (f.exerted !== undefined && card.exerted !== f.exerted) return false;
   if (f.minWillpower !== undefined && stat(state, card, "willpower", false) < f.minWillpower) return false;
   if (f.maxCost !== undefined && stat(state, card, "cost", false) > f.maxCost) return false;
+  if (f.atSource && card.atLocation !== who.sourceUid) return false;
   if (f.hasKeyword && !keywordsOf(state, card, false).some((k) => k.kind === f.hasKeyword)) return false;
   return true;
 }
@@ -123,9 +136,13 @@ export function matchesCard(
 export function eventMatches(state: GameState, f: EventFilter, ev: GameEvent, controller: 0 | 1, sourceUid: number): boolean {
   if (ev.kind !== f.event) return false;
   if (f.inChallenge && !ev.inChallenge) return false;
+  if (f.maxPaid !== undefined && (ev.paid === undefined || ev.paid > f.maxPaid)) return false;
+  if (f.turn === "own" && state.active !== controller) return false;
+  if (f.turn === "opposing" && state.active === controller) return false;
   const who = { controller, sourceUid };
-  const subject = findCard(state, ev.uid);
-  if (!subject || !matchesCard(state, f.subject, subject.card, ev.player, who)) return false;
+  // An action that has been played is in no zone, so fall back to what the event recorded.
+  const card = findCard(state, ev.uid)?.card ?? { uid: ev.uid, defId: ev.defId, exerted: false, damage: 0, dry: true, atLocation: null };
+  if (!matchesCard(state, f.subject, card, ev.player, who)) return false;
   if (f.defender) {
     const d = ev.target === undefined ? undefined : findCard(state, ev.target);
     if (!d || !matchesCard(state, f.defender, d.card, d.p, who)) return false;
@@ -142,8 +159,15 @@ export function conditionHolds(state: GameState, c: Condition, player: 0 | 1, so
       return !!findCard(state, sourceUid)?.card.exerted;
     case "exists": {
       const who = { controller: player, sourceUid };
-      return ([0, 1] as const).some((p) =>
-        state.players[p].play.some((card) => matchesCard(state, c.filter, card, p, who, ["Character"])));
+      let n = 0;
+      for (const p of [0, 1] as const) {
+        for (const card of state.players[p].play) if (matchesCard(state, c.filter, card, p, who, ["Character"])) n++;
+      }
+      return c.exactly !== undefined ? n === c.exactly : n >= (c.min ?? 1);
+    }
+    case "milled": {
+      const m = state.frames[state.frames.length - 1]?.milled;
+      return m !== undefined && c.types.includes(m);
     }
   }
 }

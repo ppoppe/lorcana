@@ -1,8 +1,8 @@
 # Project Plan — Lorcana Sim & iPad Trainer
 
 ## Next Up
-- 1.6 and 1.6a done, then the engine foundation was consolidated after an Opus review: moveCard/dealDamage/checkGameState, typed effect params + addMod, one CardFilter/EventFilter + single `On` trigger, abilitiesOf, one Cost/planAction path with separate card cost vs play price (discounts).
-- Next: 1.7 (Tier 2 cards + the two 60-card deck JSONs); look up the Tier 2 list in one batch first. Deferred from the review: generic `choose` pending choice (do when a card needs "chosen opponent" or multi-pick); Reckless must-challenge rule; Shift (build on planAction/playCard).
+- 1.7 done (Tier 2 cards, Shift, start/end-of-turn triggers, mass/self/trigger targets, granted abilities, both deck JSONs). Next: 1.8 test suite (mulligan, wet ink, keywords, songs, locations, deck validation).
+- Unverified card data: Mrs. Incredible - Super Stretchy stats, Andy's Room willpower (8), Sleepy Hollow willpower (6), Daring Heroics quantities (web sources, not oracle). Approximations: Lenny's "once per turn" = only while exerted; Strange Things = two optional picks; challenge triggers resolve after damage; Reckless must-challenge still deferred.
 
 ---
 
@@ -21,7 +21,7 @@
   - [x] **Derived stats + modifiers:** `strength()`, `hasKeyword()`, `cost()` combine base, timed modifiers (this turn / until next turn) and statics; "can't quest" flags.
   - [x] **Condition vocabulary:** eventThisTurn + inPlay so far; extend as cards need.
   - Acceptance cards: LeFou (ready + can't quest), Mickey Mouse - Experienced Traveler (log condition + "may"), Sleepy (banish event), Bo Peep or The Queen (static).
-- [ ] **1.7 Starter Decks — Tier 2 (Remaining Cards & Full 60-Card Lists):** Implement remaining cards and write `data/decks/wilds-unknown-amber-emerald.json` and `data/decks/wilds-unknown-amethyst-ruby.json`:
+- [x] **1.7 Starter Decks — Tier 2 (Remaining Cards & Full 60-Card Lists):** Implement remaining cards and write `data/decks/wilds-unknown-amber-emerald.json` and `data/decks/wilds-unknown-amethyst-ruby.json`:
   - *Amber/Emerald remaining:* Hamm - Piggy Bank, Rex - Protective Dinosaur, Buzz Lightyear - On the Way, Jessie - Lively Cowgirl, Lenny - Toy Binoculars, Merida - Gifted Archer, Safety Rope, This Growing Pressure, Strange Things, Andy's Room - Home Base.
   - *Amethyst/Ruby remaining:* Edna Mode - Fashion Designer, Jack-Jack Parr - Incredible Potential, Mrs. Incredible - Super Stretchy, Negaduck - Public Enemy Number One, Frozone - Super Cool, Mushu's Rocket, Super Suit, Inner Strength, Hero Work, Super Relocation Program, Sleepy Hollow - The Bridge.
 - [ ] **1.8 Rules Unit Test Suite:** Write comprehensive Vitest tests covering mulligan, wet ink, keywords, songs, locations, deck validation, and starter deck legality.

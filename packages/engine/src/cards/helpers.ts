@@ -43,3 +43,24 @@ export const playedCharacter = (another = false): Condition => ({
   kind: "eventThisTurn",
   event: { event: "played", subject: { side: "own", types: ["Character"], ...(another ? { other: true } : {}) } },
 });
+
+interface NonCharacterSpec {
+  fullName: string;
+  ink: InkColor;
+  cost: number;
+  inkable: boolean;
+  abilities?: AbilityDef[];
+}
+const plain = (type: CardDefinition["type"], spec: NonCharacterSpec): CardDefinition => {
+  const [name = spec.fullName, version] = spec.fullName.split(" - ");
+  return {
+    id: slug(spec.fullName), name, ...(version ? { version } : {}), fullName: spec.fullName,
+    ink: spec.ink, type, cost: spec.cost, inkable: spec.inkable, classifications: type === "Song" ? ["Action", "Song"] : [],
+    keywords: [], abilities: spec.abilities ?? [],
+  };
+};
+export const item = (spec: NonCharacterSpec): CardDefinition => plain("Item", spec);
+export const action = (spec: NonCharacterSpec): CardDefinition => plain("Action", spec);
+export const song = (spec: NonCharacterSpec): CardDefinition => plain("Song", spec);
+export const location = (spec: NonCharacterSpec & { moveCost: number; willpower: number; lore: number }): CardDefinition =>
+  ({ ...plain("Location", spec), moveCost: spec.moveCost, willpower: spec.willpower, lore: spec.lore });

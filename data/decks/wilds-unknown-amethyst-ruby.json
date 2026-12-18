@@ -1,0 +1,38 @@
+{
+  "name": "Daring Heroics",
+  "set": "Wilds Unknown starter",
+  "ink": [
+    "Amethyst",
+    "Ruby"
+  ],
+  "cards": {
+    "mr-incredible-bob-parr": 3,
+    "sleepy-deep-sleeper": 3,
+    "will-o-the-wisp-forest-spirit": 2,
+    "frozone-super-slick": 3,
+    "happy-joyful-adventurer": 3,
+    "lefou-instigator": 2,
+    "negaduck-evil-doppelganger": 3,
+    "daisy-duck-trendy-traveler": 2,
+    "edna-mode-fashion-designer": 1,
+    "mickey-mouse-experienced-traveler": 2,
+    "rabbit-fed-up": 2,
+    "sneezy-startlingly-loud": 3,
+    "violet-parr-learning-new-powers": 2,
+    "elinor-bespelled-queen": 2,
+    "jack-jack-parr-incredible-potential": 1,
+    "mirage-super-recruiter": 3,
+    "dash-parr-super-speedy": 2,
+    "goofy-marleys-clumsy-spirit": 3,
+    "mrs-incredible-super-stretchy": 1,
+    "negaduck-public-enemy-number-one": 1,
+    "winnie-the-pooh-hunny-wizard": 3,
+    "frozone-super-cool": 1,
+    "mushus-rocket": 2,
+    "super-suit": 2,
+    "inner-strength": 3,
+    "hero-work": 1,
+    "super-relocation-program": 2,
+    "sleepy-hollow-the-bridge": 2
+  }
+}
