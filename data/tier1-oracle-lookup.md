@@ -50,3 +50,13 @@ Woody - Waiting for a Friend, Woody - Leader of the Toys.
 
 ## Not needed for Tier 1
 Shift, Reckless, Resist (only appear on Tier 2+/other cards).
+
+## D. Inkable flags and text corrections for section B (looked up after 1.6a)
+Inkable: **Yes** for Goofy, Daisy, Pluto, Donald, Mirage, Chip, Sneezy, Will o' the Wisp, Bullseye, RC, Violet, Julieta (gallery), LeFou, Sleepy, Bo Peep, The Queen. **No** for Lord MacGuffin and Mickey - Experienced Traveler.
+Text corrections:
+- Goofy: "you MAY ready chosen character. If you do, they can't quest this turn" (optional first step; the flag step only runs if it was accepted).
+- Daisy: quests, if you played a character this turn (any, including herself not possible), may ready ANOTHER chosen character; if you do, they can't quest.
+- Pluto/Donald/Mickey: "played ANOTHER character this turn". Donald: each opponent chooses and discards a card.
+- Will o' the Wisp: "banished in a challenge", may return to hand (stats 0/3/1, Storyborn only).
+- Bullseye: "character named Woody or Jessie in play" (cost reduction 1).
+- RC: pay 1 ink each time to quest or challenge.
