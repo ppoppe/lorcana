@@ -1,6 +1,8 @@
 import { banishCard, banishIfDead, draw, gainLore } from "./game";
 import { getCard, registerEffect } from "./registry";
+import { addModifier, strength } from "./derived";
 import { locate } from "./util";
+import type { Expiry } from "./types";
 
 const num = (v: unknown, d = 1): number => (typeof v === "number" ? v : d);
 
@@ -47,6 +49,29 @@ registerEffect("lookTopPick", (s, c) => {
 /** Support: add the source character's strength to the chosen character's strength this turn. */
 registerEffect("supportBoost", (s, c) => {
   const src = locate(s, c.sourceUid);
+  if (src && c.targetUid !== undefined) {
+    addModifier(s, c.targetUid, c.sourceUid, { kind: "stat", stat: "strength", amount: strength(s, src.card) }, { until: "endOfTurn" });
+  }
+});
+
+const expiry = (c: { player: 0 | 1; params: Record<string, number | string | boolean> }): Expiry =>
+  c.params.until === "nextTurn" ? { until: "startOfTurn", player: c.player } : { until: "endOfTurn" };
+
+/** params: stat, amount, until ("endOfTurn" default | "nextTurn" = start of the controller's next turn). */
+registerEffect("modStat", (s, c) => {
+  const stat = c.params.stat;
+  if (c.targetUid === undefined || (stat !== "strength" && stat !== "willpower" && stat !== "lore" && stat !== "cost")) return;
+  addModifier(s, c.targetUid, c.sourceUid, { kind: "stat", stat, amount: num(c.params.amount) }, expiry(c));
+});
+
+/** params: flag ("cantQuest" | "cantChallenge"), until. */
+registerEffect("modFlag", (s, c) => {
+  const flag = c.params.flag;
+  if (c.targetUid === undefined || (flag !== "cantQuest" && flag !== "cantChallenge")) return;
+  addModifier(s, c.targetUid, c.sourceUid, { kind: "flag", flag }, expiry(c));
+});
+
+registerEffect("ready", (s, c) => {
   const t = c.targetUid === undefined ? undefined : locate(s, c.targetUid);
-  if (src && t) t.card.strengthBonus = (t.card.strengthBonus ?? 0) + (getCard(src.card.defId).strength ?? 0) + (src.card.strengthBonus ?? 0);
+  if (t) t.card.exerted = false;
 });

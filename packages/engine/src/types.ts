@@ -26,7 +26,35 @@ export type AbilityTrigger =
   | { kind: "Activated"; exert: boolean; inkCost: number }
   | { kind: "Static" };
 
-export type AbilityTarget = "none" | "ownCharacter" | "ownOtherCharacter" | "opposingCharacter" | "anyCharacter";
+/** "previous" reuses the target chosen by the last targeted step of the same ability ("they can't quest"). */
+export type AbilityTarget = "none" | "ownCharacter" | "ownOtherCharacter" | "opposingCharacter" | "anyCharacter" | "previous";
+
+export type StatName = "strength" | "willpower" | "lore" | "cost";
+export type FlagName = "cantQuest" | "cantChallenge";
+
+/** A change to a card: stats, a granted keyword, or a restriction. Used by timed modifiers and static abilities. */
+export type Mod =
+  | { kind: "stat"; stat: StatName; amount: number }
+  | { kind: "keyword"; keyword: Keyword }
+  | { kind: "flag"; flag: FlagName };
+
+export type Expiry = { until: "endOfTurn" } | { until: "startOfTurn"; player: 0 | 1 };
+
+/** A timed modifier on one card ("this turn", "until the start of your next turn"). */
+export interface Modifier {
+  id: number;
+  uid: number; // card it applies to
+  sourceUid: number;
+  mod: Mod;
+  expires: Expiry;
+}
+
+/** A static ability's effect: applies to matching characters while the source is in play (and `when` holds). */
+export interface StaticEffect {
+  to: { scope: "self" | "own" | "opposing" | "any"; names?: string[] };
+  mod: Mod;
+  when?: Condition;
+}
 
 /** Something that happened. Triggers watch events; conditions read this turn's log of them. */
 export interface GameEvent {
@@ -39,13 +67,23 @@ export interface GameEvent {
 }
 
 /** An "if" on a step, checked when the step resolves. */
-export type Condition = {
-  kind: "eventThisTurn";
-  event: GameEvent["kind"];
-  who: "self" | "opponent" | "any"; // relative to the ability's controller
-  cardType?: CardType;
-  excludeSource?: boolean; // "another": not the ability's own card
-};
+export type Condition =
+  | {
+    kind: "eventThisTurn";
+    event: GameEvent["kind"];
+    who: "self" | "opponent" | "any"; // relative to the ability's controller
+    cardType?: CardType;
+    excludeSource?: boolean; // "another": not the ability's own card
+  }
+  | {
+    kind: "inPlay"; // a matching character is in play (any of names / classifications)
+    who: "own" | "opposing";
+    names?: string[];
+    classifications?: string[];
+    damaged?: boolean;
+    minWillpower?: number;
+    excludeSource?: boolean;
+  };
 
 export type EffectParams = Record<string, number | string | boolean>;
 
@@ -62,6 +100,7 @@ export interface AbilityDef {
   name: string;
   trigger: AbilityTrigger;
   steps: EffectStep[];
+  statics?: StaticEffect[]; // for trigger kind "Static"
 }
 
 /** A triggered ability waiting in the bag (Comprehensive Rules 7.7). */
@@ -83,6 +122,7 @@ export interface EffectFrame {
   index: number; // current step
   stage: "start" | "confirmed" | "targeted";
   target?: number;
+  last?: number; // last target chosen in this frame, for target "previous"
   discardCard?: CardInstance; // an action/song goes to the discard once it has finished resolving
 }
 
@@ -113,7 +153,6 @@ export interface CardInstance {
   damage: number;
   dry: boolean; // false = "wet" ink (played this turn)
   atLocation: number | null; // uid of location
-  strengthBonus?: number; // "this turn" bonus (Support); cleared at end of turn
 }
 
 export interface PlayerState {
@@ -146,6 +185,7 @@ export interface GameState {
   winner: 0 | 1 | null;
   pending: PendingChoice | null;
   frames: EffectFrame[]; // effects being resolved; the last one is current
+  modifiers: Modifier[]; // timed modifiers; statics are computed, not stored
   turnLog: GameEvent[]; // events this turn, cleared when the turn passes
   bag: BagEntry[];
   bagPlayer: 0 | 1 | null; // player currently resolving from the bag

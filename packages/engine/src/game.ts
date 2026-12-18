@@ -1,6 +1,7 @@
 import { getCard } from "./registry";
 import { advance, answerPending, emit, startAbility, startAction } from "./resolver";
 import { shuffle } from "./rng";
+import { cost, expireModifiers, getKeyword, hasFlag, hasKeyword, lore, strength, willpower } from "./derived";
 import { findKeyword, other } from "./util";
 import type {
   Action, CardDefinition, CardInstance, GameState, PendingChoice, PlayerState,
@@ -25,7 +26,7 @@ export function createGame(
     turn: 1, active: first, phase: "mulligan",
     players: [newPlayer(), newPlayer()],
     nextUid: 1, rngState: seed >>> 0, winner: null,
-    pending: null, frames: [], turnLog: [], bag: [], bagPlayer: null,
+    pending: null, frames: [], modifiers: [], turnLog: [], bag: [], bagPlayer: null,
   };
   for (const p of [0, 1] as const) {
     const pl = state.players[p];
@@ -65,6 +66,7 @@ export function gainLore(state: GameState, p: 0 | 1, n: number): void {
 function startTurn(state: GameState, skipDraw: boolean): void {
   const p = state.active;
   const pl = state.players[p];
+  expireModifiers(state, { startOfTurnOf: p }); // "until the start of your next turn" ends
   for (const c of pl.play) { c.exerted = false; c.dry = true; } // Ready + Set (ink dries)
   for (const c of pl.inkwell) c.exerted = false;
   pl.inkedThisTurn = false;
@@ -100,28 +102,26 @@ function payInk(pl: PlayerState, cost: number): void {
   for (const i of pl.inkwell) if (left > 0 && !i.exerted) { i.exerted = true; left--; }
 }
 
-const strengthOf = (c: CardInstance): number => (getCard(c.defId).strength ?? 0) + (c.strengthBonus ?? 0);
 
 function canChallenge(state: GameState, p: 0 | 1, a: CardInstance, d: CardInstance): boolean {
   const ad = getCard(a.defId);
-  if (ad.type !== "Character" || a.exerted) return false;
-  if (!a.dry && !findKeyword(ad, "Rush")) return false;
+  if (ad.type !== "Character" || a.exerted || hasFlag(state, a, "cantChallenge")) return false;
+  if (!a.dry && !hasKeyword(state, a, "Rush")) return false;
   const dd = getCard(d.defId);
   if (dd.type === "Location") return true;
   if (dd.type !== "Character" || !d.exerted) return false;
-  const reach = (x: CardDefinition): boolean => !findKeyword(x, "Evasive") || !!findKeyword(ad, "Evasive");
-  if (!reach(dd)) return false;
+  const reach = (x: CardInstance): boolean => !hasKeyword(state, x, "Evasive") || hasKeyword(state, a, "Evasive");
+  if (!reach(d)) return false;
   const guarded = state.players[other(p)].play.some((x) => {
     const xd = getCard(x.defId);
-    return x.exerted && xd.type === "Character" && !!findKeyword(xd, "Bodyguard") && reach(xd);
+    return x.exerted && xd.type === "Character" && hasKeyword(state, x, "Bodyguard") && reach(x);
   });
-  return !guarded || !!findKeyword(dd, "Bodyguard");
+  return !guarded || hasKeyword(state, d, "Bodyguard");
 }
 
 /** Singing: a character can exert to sing a song costing <= its cost (or Singer N). */
-function singValue(c: CardInstance): number {
-  const def = getCard(c.defId);
-  return Math.max(def.cost, findKeyword(def, "Singer")?.value ?? 0);
+function singValue(state: GameState, p: 0 | 1, c: CardInstance): number {
+  return Math.max(cost(state, p, c), getKeyword(state, c, "Singer")?.value ?? 0);
 }
 
 function pendingActions(pend: PendingChoice): Action[] {
@@ -151,7 +151,7 @@ export function legalActions(state: GameState): Action[] {
   for (const c of pl.hand) {
     const def = getCard(c.defId);
     if (def.inkable && !pl.inkedThisTurn) out.push({ type: "INK_CARD", uid: c.uid });
-    if (def.cost <= ink) {
+    if (cost(state, p, c) <= ink) {
       out.push({ type: "PLAY_CARD", uid: c.uid });
       if (def.type === "Character" && findKeyword(def, "Bodyguard")) {
         out.push({ type: "PLAY_CARD", uid: c.uid, exerted: true });
@@ -159,14 +159,14 @@ export function legalActions(state: GameState): Action[] {
     }
     if (def.type === "Song") {
       for (const s of pl.play) {
-        if (canAct(s) && singValue(s) >= def.cost) out.push({ type: "SING_SONG", songUid: c.uid, singerUid: s.uid });
+        if (canAct(s) && singValue(state, p, s) >= cost(state, p, c)) out.push({ type: "SING_SONG", songUid: c.uid, singerUid: s.uid });
       }
     }
   }
   for (const c of pl.play) {
     const def = getCard(c.defId);
     if (def.type === "Character") {
-      if (canAct(c)) out.push({ type: "QUEST", uid: c.uid });
+      if (canAct(c) && !hasFlag(state, c, "cantQuest")) out.push({ type: "QUEST", uid: c.uid });
       for (const d of opp.play) {
         if (canChallenge(state, p, c, d)) out.push({ type: "CHALLENGE", attacker: c.uid, defender: d.uid });
       }
@@ -193,12 +193,13 @@ export function banishCard(state: GameState, p: 0 | 1, c: CardInstance): void {
   const pl = state.players[p];
   pl.play = pl.play.filter((x) => x.uid !== c.uid);
   for (const x of pl.play) if (x.atLocation === c.uid) x.atLocation = null;
-  pl.discard.push({ ...c, exerted: false, damage: 0, dry: true, atLocation: null, strengthBonus: 0 });
+  state.modifiers = state.modifiers.filter((m) => m.uid !== c.uid);
+  pl.discard.push({ ...c, exerted: false, damage: 0, dry: true, atLocation: null });
   emit(state, { kind: "banished", player: p, uid: c.uid, defId: c.defId, cardType: getCard(c.defId).type }, c);
 }
 
 export function banishIfDead(state: GameState, p: 0 | 1, c: CardInstance): void {
-  if (c.damage >= (getCard(c.defId).willpower ?? 0)) banishCard(state, p, c);
+  if (c.damage >= willpower(state, c)) banishCard(state, p, c);
 }
 
 /** Pure reducer: returns a new state, throws on an illegal action. */
@@ -246,11 +247,12 @@ function apply(state: GameState, action: Action): void {
       const c = find(pl.hand, action.uid);
       if (!c) throw new Error("Card not in hand");
       const def = getCard(c.defId);
-      if (def.cost > readyInk(pl)) throw new Error("Not enough ink");
+      const price = cost(state, p, c);
+      if (price > readyInk(pl)) throw new Error("Not enough ink");
       if (action.exerted && !(def.type === "Character" && findKeyword(def, "Bodyguard"))) {
         throw new Error("Only Bodyguard characters may enter exerted");
       }
-      payInk(pl, def.cost);
+      payInk(pl, price);
       pl.hand = pl.hand.filter((x) => x.uid !== c.uid);
       if (def.type === "Action" || def.type === "Song") {
         startAction(state, p, c);
@@ -266,7 +268,7 @@ function apply(state: GameState, action: Action): void {
       const song = find(pl.hand, action.songUid);
       const singer = find(pl.play, action.singerUid);
       if (!song || !singer || getCard(song.defId).type !== "Song") throw new Error("Cannot sing");
-      if (!canAct(singer) || singValue(singer) < getCard(song.defId).cost) throw new Error("Singer cannot sing this song");
+      if (!canAct(singer) || singValue(state, p, singer) < cost(state, p, song)) throw new Error("Singer cannot sing this song");
       singer.exerted = true;
       pl.hand = pl.hand.filter((x) => x.uid !== song.uid);
       startAction(state, p, song);
@@ -275,9 +277,9 @@ function apply(state: GameState, action: Action): void {
     }
     case "QUEST": {
       const c = find(pl.play, action.uid);
-      if (!c || !canAct(c)) throw new Error("Cannot quest");
+      if (!c || !canAct(c) || hasFlag(state, c, "cantQuest")) throw new Error("Cannot quest");
       c.exerted = true;
-      gainLore(state, p, getCard(c.defId).lore ?? 0);
+      gainLore(state, p, lore(state, c));
       emit(state, { kind: "quested", player: p, uid: c.uid, defId: c.defId, cardType: "Character" }, c);
       return;
     }
@@ -286,9 +288,9 @@ function apply(state: GameState, action: Action): void {
       const d = find(opp.play, action.defender);
       if (!a || !d || !canChallenge(state, p, a, d)) throw new Error("Cannot challenge");
       a.exerted = true;
-      const challenger = findKeyword(getCard(a.defId), "Challenger")?.value ?? 0;
-      const toDefender = strengthOf(a) + challenger; // damage is simultaneous
-      const toAttacker = strengthOf(d);
+      const challenger = getKeyword(state, a, "Challenger")?.value ?? 0;
+      const toDefender = strength(state, a) + challenger; // damage is simultaneous
+      const toAttacker = strength(state, d);
       emit(state, { kind: "challenged", player: p, uid: a.uid, defId: a.defId, cardType: "Character", target: d.uid }, a);
       d.damage += toDefender;
       a.damage += toAttacker;
@@ -319,7 +321,7 @@ function apply(state: GameState, action: Action): void {
       return;
     }
     case "PASS_TURN": {
-      for (const x of [...pl.play, ...opp.play]) x.strengthBonus = 0; // "this turn" effects end
+      expireModifiers(state, "endOfTurn"); // "this turn" effects end
       state.turnLog = [];
       state.active = o;
       state.turn += 1;

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { createGame, legalActions, reduce, registerCard } from "../src/index";
+import { createGame, legalActions, reduce, registerCard, strength } from "../src/index";
 import type { CardDefinition, CardInstance, GameState, Keyword } from "../src/index";
 
 const base: Omit<CardDefinition, "id" | "name" | "fullName"> = {
@@ -79,12 +79,14 @@ describe("keywords", () => {
     expect(s.pending?.kind).toBe("confirm");
     const declined = reduce(s, { type: "CONFIRM", accept: false });
     expect(declined.pending).toBeNull();
-    expect(declined.players[0].play.find((c) => c.uid === ally.uid)!.strengthBonus).toBeUndefined();
+    const str = (st: GameState): number => strength(st, st.players[0].play.find((c) => c.uid === ally.uid)!);
+    const base = str(declined);
+    expect(str(s)).toBe(base);
     s = reduce(s, { type: "CONFIRM", accept: true }); // one other character: target is automatic
     expect(s.pending).toBeNull();
-    expect(s.players[0].play.find((c) => c.uid === ally.uid)!.strengthBonus).toBe(3);
+    expect(str(s)).toBe(base + 3);
     s = reduce(s, { type: "PASS_TURN" });
-    expect(s.players[0].play.find((c) => c.uid === ally.uid)!.strengthBonus).toBe(0);
+    expect(str(s)).toBe(base);
   });
   test("Challenger: +N strength while challenging only", () => {
     let s = game();

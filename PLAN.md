@@ -1,8 +1,8 @@
 # Project Plan — Lorcana Sim & iPad Trainer
 
 ## Next Up
-- 1.6a continues: derived stats/modifiers (strength/keywords/cost with timed + static effects, "can't quest"), then register Tier 1 section B cards. Events + turn log and one condition kind (eventThisTurn) are done.
-- Acceptance cards: LeFou, Mickey, Sleepy, Bo Peep/The Queen.
+- 1.6a infrastructure and its 5 acceptance cards are done. Next: register the remaining Tier 1 section B cards (data/tier1-oracle-lookup.md); still missing: opponent discard, extra costs on quest/challenge (RC), enter-exerted option, two-target moves, "banished in a challenge", Daisy/Pluto/Donald quest triggers.
+- Inkable flag is unverified for Goofy, Daisy, Pluto, Donald, Mirage, Chip, Sneezy, Will o' the Wisp, Bullseye, RC, MacGuffin, Violet, Julieta; look up before registering.
 
 ---
 
@@ -18,8 +18,8 @@
 - [ ] **1.6a Effect Architecture (before the remaining Tier 1 cards):** Replace up-front targeting and ad-hoc effects with a resolver. Follows Comprehensive Rules 7.7 (the Bag).
   - [x] **Resolver + Bag:** abilities become `steps` (optional / target per step); frame stack for the effect being resolved; bag for triggered abilities (active player first, may order their own, pass to opponent, new triggers wait until the current effect finishes); generic pending choices (`target`, `confirm`, `order`, `pickFromTop`); actions drop `targetUid`/`supportTarget`.
   - [x] **Events + turn log:** emit played/quested/banished/challenged events; triggers may watch any card; conditions read the turn log ("played another character this turn").
-  - [ ] **Derived stats + modifiers:** `strength()`, `hasKeyword()`, `cost()` combine base, timed modifiers (this turn / until next turn) and statics; "can't quest" flags.
-  - [ ] **Condition vocabulary:** small and data-driven, only what the 34 Tier 1 cards and Tier 2 need.
+  - [x] **Derived stats + modifiers:** `strength()`, `hasKeyword()`, `cost()` combine base, timed modifiers (this turn / until next turn) and statics; "can't quest" flags.
+  - [x] **Condition vocabulary:** eventThisTurn + inPlay so far; extend as cards need.
   - Acceptance cards: LeFou (ready + can't quest), Mickey Mouse - Experienced Traveler (log condition + "may"), Sleepy (banish event), Bo Peep or The Queen (static).
 - [ ] **1.7 Starter Decks — Tier 2 (Remaining Cards & Full 60-Card Lists):** Implement remaining cards and write `data/decks/wilds-unknown-amber-emerald.json` and `data/decks/wilds-unknown-amethyst-ruby.json`:
   - *Amber/Emerald remaining:* Hamm - Piggy Bank, Rex - Protective Dinosaur, Buzz Lightyear - On the Way, Jessie - Lively Cowgirl, Lenny - Toy Binoculars, Merida - Gifted Archer, Safety Rope, This Growing Pressure, Strange Things, Andy's Room - Home Base.

@@ -9,9 +9,10 @@
  * - Steps that need an answer set `state.pending` and stop; answering resumes resolution.
  */
 import { getCard, getEffect } from "./registry";
-import { findKeyword, other } from "./util";
+import { conditionHolds, hasKeyword } from "./derived";
+import { locate, other } from "./util";
 import type {
-  AbilityTarget, AbilityTrigger, Action, BagEntry, CardInstance, Condition, EffectFrame, EffectStep, GameEvent,
+  AbilityTarget, AbilityTrigger, Action, BagEntry, CardInstance, EffectFrame, EffectStep, GameEvent,
   GameState, Watch,
 } from "./types";
 
@@ -21,10 +22,10 @@ const MAX_STEPS = 10_000; // runaway guard
 export function validTargets(
   state: GameState, p: 0 | 1, target: AbilityTarget, sourceUid: number,
 ): number[] {
-  if (target === "none") return [];
+  if (target === "none" || target === "previous") return [];
   const chars = (pl: 0 | 1) => state.players[pl].play.filter((c) => getCard(c.defId).type === "Character");
   const own = chars(p).filter((c) => target !== "ownOtherCharacter" || c.uid !== sourceUid);
-  const opp = chars(other(p)).filter((c) => !findKeyword(getCard(c.defId), "Ward"));
+  const opp = chars(other(p)).filter((c) => !hasKeyword(state, c, "Ward"));
   const list =
     target === "opposingCharacter" ? opp :
     target === "anyCharacter" ? [...own, ...opp] :
@@ -88,19 +89,10 @@ export function emit(state: GameState, ev: GameEvent, subject: CardInstance): vo
       const w = "watch" in ab.trigger ? ab.trigger.watch : undefined;
       if (watches(w ?? "self", owner, card.uid, ev)) add(ab.name, ab.steps);
     }
-    if (ev.kind === "quested" && ev.uid === card.uid && findKeyword(def, "Support")) {
+    if (ev.kind === "quested" && ev.uid === card.uid && hasKeyword(state, card, "Support")) {
       add("Support", [{ effectId: "supportBoost", target: "ownOtherCharacter", optional: true }]);
     }
   }
-}
-
-/** Evaluate a step's condition against this turn's log. */
-export function conditionHolds(state: GameState, c: Condition, player: 0 | 1, sourceUid: number): boolean {
-  return state.turnLog.some((e) =>
-    e.kind === c.event &&
-    (c.who === "any" || (c.who === "self" ? e.player === player : e.player !== player)) &&
-    (c.cardType === undefined || e.cardType === c.cardType) &&
-    (!c.excludeSource || e.uid !== sourceUid));
 }
 
 /** Run resolution until it needs an answer, or there is nothing left to resolve. */
@@ -123,6 +115,12 @@ function runStep(state: GameState, f: EffectFrame): void {
   }
   const next = (): void => { f.index++; f.stage = "start"; delete f.target; };
   if (step.condition && !conditionHolds(state, step.condition, f.player, f.sourceUid)) return next();
+  if (step.target === "previous") { // same target as the last targeted step
+    const t = f.last;
+    next();
+    if (t !== undefined && locate(state, t)) getEffect(step.effectId)(state, { player: f.player, sourceUid: f.sourceUid, targetUid: t, params: step.params ?? {} });
+    return;
+  }
   const needsTarget = !!step.target && step.target !== "none";
   const options = needsTarget ? validTargets(state, f.player, step.target as AbilityTarget, f.sourceUid) : [];
   if (needsTarget && options.length === 0) return next(); // nothing to choose: the step does nothing
@@ -138,6 +136,7 @@ function runStep(state: GameState, f: EffectFrame): void {
     }
   }
   const target = f.target;
+  if (target !== undefined) f.last = target;
   next(); // move on first: the effect may set a pending choice or push a nested frame
   getEffect(step.effectId)(state, { player: f.player, sourceUid: f.sourceUid, targetUid: target, params: step.params ?? {} });
 }
