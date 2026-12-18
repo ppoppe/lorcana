@@ -152,7 +152,10 @@ function planAction(state: GameState, p: 0 | 1, a: Action): Cost | undefined {
       if (a.shiftOnto !== undefined) { // Shift: pay the Shift cost instead, onto your own character with the same name
         const base = find(pl.play, a.shiftOnto);
         const shift = findKeyword(getCard(c.defId), "Shift");
-        if (!shift || a.exerted || !base || !isChar(base) || getCard(base.defId).name !== getCard(c.defId).name) return undefined;
+        if (!shift || a.exerted || !base || !isChar(base)) return undefined;
+        const bd = getCard(base.defId);
+        const fits = shift.variant === "Universal" ? true : shift.variant === "Puppy" ? bd.classifications.includes("Puppy") : bd.name === getCard(c.defId).name;
+        if (!fits) return undefined;
         return mkCost(state, p, { ink: Math.max(0, shift.cost - playDiscount(state, c)) });
       }
       return mkCost(state, p, { ink: playPrice(state, c) });
@@ -204,7 +207,8 @@ function canChallenge(state: GameState, p: 0 | 1, a: CardInstance, d: CardInstan
   if (ad.type !== "Character" || hasFlag(state, a, "cantChallenge")) return false;
   const dd = getCard(d.defId);
   if (dd.type === "Location") return true;
-  if (dd.type !== "Character" || !d.exerted) return false;
+  if (dd.type !== "Character" || hasFlag(state, d, "cantBeChallenged")) return false;
+  if (!d.exerted && !hasFlag(state, a, "canChallengeReady")) return false;
   const reach = (x: CardInstance): boolean => !hasKeyword(state, x, "Evasive") || hasKeyword(state, a, "Evasive");
   if (!reach(d)) return false;
   const guarded = state.players[other(p)].play.some((x) => {
@@ -328,7 +332,7 @@ export function reduce(prev: GameState, action: Action): GameState {
 }
 
 /** Put a card from hand into play (or resolve it, for actions and songs) and announce it. One path for every way to play. */
-function playCard(state: GameState, p: 0 | 1, uid: number, exerted: boolean, paid?: number, shiftOnto?: number): void {
+export function playCard(state: GameState, p: 0 | 1, uid: number, exerted: boolean, paid?: number, shiftOnto?: number): void {
   const pl = state.players[p];
   const c = find(pl.hand, uid) as CardInstance;
   const type = getCard(c.defId).type;

@@ -65,10 +65,10 @@ export function CardView({ defId, inst, state, cls = "", faceDown, size, onTap, 
   const wil = live && def.willpower !== undefined ? willpower(state, inst) : def.willpower;
   const lor = live && def.lore !== undefined ? lore(state, inst) : def.lore;
   const isLoc = def.type === "Location"; // locations are printed sideways: drawn landscape, with the art turned to read normally
-  const classes = ["card", isLoc ? "loc" : "", isLoc && img ? "hasimg" : "", inst?.exerted ? "exerted" : "", inst && !inst.dry && def.type === "Character" ? "wet" : "", def.inkable ? "" : "uninkable", cls].join(" ");
+  const classes = ["card", def.ink2 ? "dual" : "", isLoc ? "loc" : "", isLoc && img ? "hasimg" : "", inst?.exerted ? "exerted" : "", inst && !inst.dry && def.type === "Character" ? "wet" : "", def.inkable ? "" : "uninkable", cls].join(" ");
   const sub = def.type === "Character" ? kws.map(kwText).join(", ") : def.type === "Location" ? `Location · move ${def.moveCost ?? 0}` : def.type;
   return (
-    <div className={classes} style={{ ...style, ["--c" as string]: `var(--${def.ink})` }} data-uid={inst?.uid} {...press}>
+    <div className={classes} style={{ ...style, ["--c" as string]: `var(--${def.ink})`, ...(def.ink2 ? { ["--c2" as string]: `var(--${def.ink2})` } : {}) }} data-uid={inst?.uid} {...press}>
       <div className="cost">{def.cost}</div>
       {isLoc && img && <div className="locimg" style={{ backgroundImage: `url(${cardImageUrl(def.id)})` }} />}
       <div className="art">

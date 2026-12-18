@@ -1,5 +1,5 @@
 /** Saved decks (localStorage), deck text import/export and deck statistics. Pure functions, so they are easy to test. */
-import { implementedCards, validateDeck } from "../../engine/src/index";
+import { implementedCards, inksOfDef, validateDeck } from "../../engine/src/index";
 import type { CardType } from "../../engine/src/index";
 import { decks as starterDecks } from "./data";
 import type { DeckInfo } from "./data";
@@ -26,7 +26,7 @@ export const newDeckId = (): string => `custom-${Date.now().toString(36)}${Math.
 
 export const toList = (cards: Record<string, number>): string[] => Object.entries(cards).flatMap(([id, n]) => Array<string>(n).fill(id));
 export const countOf = (cards: Record<string, number>): number => Object.values(cards).reduce((a, b) => a + b, 0);
-export const inksOf = (cards: Record<string, number>): string[] => [...new Set(Object.keys(cards).map((id) => implementedCards[id]?.ink ?? ""))].filter(Boolean).sort();
+export const inksOf = (cards: Record<string, number>): string[] => [...new Set(Object.keys(cards).flatMap((id) => { const d = implementedCards[id]; return d ? inksOfDef(d) : []; }))].sort();
 export const check = (cards: Record<string, number>): { valid: boolean; errors: string[] } => validateDeck(toList(cards));
 
 /** Starter decks plus the player's own valid decks: what can be chosen to play with. */
@@ -45,7 +45,7 @@ export function deckStats(cards: Record<string, number>) {
     if (!c) continue;
     curve[Math.min(c.cost, 8)] = (curve[Math.min(c.cost, 8)] ?? 0) + n;
     byType[c.type] = (byType[c.type] ?? 0) + n;
-    byInk[c.ink] = (byInk[c.ink] ?? 0) + n;
+    for (const i of inksOfDef(c)) byInk[i] = (byInk[i] ?? 0) + n;
     if (c.inkable) inkable += n; else uninkable += n;
   }
   return { total: countOf(cards), curve, byType: byType as Partial<Record<CardType, number>>, byInk, inkable, uninkable };

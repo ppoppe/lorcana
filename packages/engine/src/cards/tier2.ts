@@ -40,7 +40,7 @@ export const tier2Cards = [
     ] }),
   { ...character({ fullName: "Merida - Gifted Archer", ink: "Emerald", cost: 5, inkable: true, classifications: ["Floodborn", "Hero", "Princess"], stats: [3, 6, 2],
     keywords: [{ kind: "Shift", cost: 3 }],
-    abilities: [ability("FIERCE PROTECTION", onChallenge({ side: "opposing" }),
+    abilities: [ability("FIERCE PROTECTION", onChallenge({ side: "opposing" }, { defender: { self: true } }),
       { effectId: "damage", params: { n: 1 }, optional: true, target: "trigger", condition: { kind: "sourceExerted" } })] }) },
   item({ fullName: "Safety Rope", ink: "Amber", cost: 2, inkable: false, abilities: [
     ability("GRAB HOLD!", onPlay(), { effectId: "discardToDeck", optional: true, target: { side: "own", zone: "discard", types: ["Character"] } }),

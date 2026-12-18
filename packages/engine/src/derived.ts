@@ -57,7 +57,10 @@ function stat(state: GameState, card: CardInstance, which: StatName, statics = t
     if (m.kind !== "stat" || m.stat !== which) continue;
     if (!m.per) { v += m.amount; continue; }
     const here = findCard(state, card.uid);
-    v += m.amount * (m.per === "damage" ? card.damage : here ? state.players[other(here.p)].hand.length : 0);
+    const count = m.per === "damage" ? card.damage
+      : m.per === "opposingHand" ? (here ? state.players[other(here.p)].hand.length : 0)
+      : here ? state.players[here.p].play.filter((x) => x.uid !== card.uid && getCard(x.defId).type === "Character").length : 0;
+    v += m.amount * count;
   }
   return Math.max(0, v);
 }
@@ -131,6 +134,7 @@ export function matchesCard(
   if (f.classifications && !f.classifications.some((k) => def.classifications.includes(k))) return false;
   if (f.damaged && card.damage === 0) return false;
   if (f.exerted !== undefined && card.exerted !== f.exerted) return false;
+  if (f.minStrength !== undefined && stat(state, card, "strength", false) < f.minStrength) return false;
   if (f.minWillpower !== undefined && stat(state, card, "willpower", false) < f.minWillpower) return false;
   if (f.maxCost !== undefined && stat(state, card, "cost", false) > f.maxCost) return false;
   if (f.atSource && card.atLocation !== who.sourceUid) return false;
@@ -187,6 +191,14 @@ export function conditionHolds(state: GameState, c: Condition, player: 0 | 1, so
       const src = findCard(state, sourceUid)?.card;
       return !!src && stat(state, src, c.stat, false) >= c.min;
     }
+    case "sourceDamaged": {
+      const src = findCard(state, sourceUid)?.card;
+      return !!src && (src.damage > 0) === c.damaged;
+    }
+    case "moreCardsInHand":
+      return state.players[player].hand.length > state.players[other(player)].hand.length;
+    case "inDiscard":
+      return state.players[player].discard.filter((x) => c.types.includes(getCard(x.defId).type)).length >= (c.min ?? 1);
     case "turn":
       return (c.whose === "own") === (state.active === player);
     case "milled": {

@@ -1,5 +1,5 @@
 import { emit } from "./resolver";
-import { banishCard, dealDamage, draw, gainLore, moveCard } from "./game";
+import { banishCard, dealDamage, draw, gainLore, moveCard, playCard } from "./game";
 import { getCard, registerEffect } from "./registry";
 import { addModifier, matchesCard, strength } from "./derived";
 import { findCard, locate, other } from "./util";
@@ -115,5 +115,14 @@ registerEffect("bounce", (s, c) => {
     moveCard(s, uid, "hand");
     const d = c.params.draw;
     if (d && isClass) draw(s, d.who === "owner" ? t.p : c.player, d.n);
+  }
+});
+
+/** "Play a card for free": nothing is paid. With `rush`, a character can challenge the turn it is played. */
+registerEffect("playFree", (s, c) => {
+  for (const uid of c.targets) {
+    if (findCard(s, uid)?.zone !== "hand") continue;
+    playCard(s, c.player, uid, false, 0);
+    if (c.params.rush) addModifier(s, uid, c.sourceUid, { kind: "keyword", keyword: { kind: "Rush" } }, { until: "endOfTurn" });
   }
 });

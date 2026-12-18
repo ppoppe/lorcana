@@ -6,6 +6,7 @@ export const slug = (s: string): string =>
 interface CharacterSpec {
   fullName: string; // "Name - Version"
   ink: InkColor;
+  ink2?: InkColor;
   cost: number;
   inkable: boolean;
   classifications: string[];
@@ -19,7 +20,7 @@ export function character(spec: CharacterSpec): CardDefinition {
   const [strength, willpower, lore] = spec.stats;
   return {
     id: slug(spec.fullName), name, ...(version ? { version } : {}), fullName: spec.fullName,
-    ink: spec.ink, type: "Character", cost: spec.cost, inkable: spec.inkable,
+    ink: spec.ink, ...(spec.ink2 ? { ink2: spec.ink2 } : {}), type: "Character", cost: spec.cost, inkable: spec.inkable,
     classifications: spec.classifications, strength, willpower, lore,
     keywords: spec.keywords ?? [], abilities: spec.abilities ?? [],
   };
@@ -47,6 +48,7 @@ export const playedCharacter = (another = false): Condition => ({
 interface NonCharacterSpec {
   fullName: string;
   ink: InkColor;
+  ink2?: InkColor;
   cost: number;
   inkable: boolean;
   abilities?: AbilityDef[];
@@ -55,7 +57,7 @@ const plain = (type: CardDefinition["type"], spec: NonCharacterSpec): CardDefini
   const [name = spec.fullName, version] = spec.fullName.split(" - ");
   return {
     id: slug(spec.fullName), name, ...(version ? { version } : {}), fullName: spec.fullName,
-    ink: spec.ink, type, cost: spec.cost, inkable: spec.inkable, classifications: type === "Song" ? ["Action", "Song"] : [],
+    ink: spec.ink, ...(spec.ink2 ? { ink2: spec.ink2 } : {}), type, cost: spec.cost, inkable: spec.inkable, classifications: type === "Song" ? ["Action", "Song"] : [],
     keywords: [], abilities: spec.abilities ?? [],
   };
 };

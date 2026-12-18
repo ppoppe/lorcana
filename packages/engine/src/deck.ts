@@ -1,4 +1,5 @@
 import { getCard } from "./registry";
+import { inksOfDef } from "./types";
 
 export const MIN_DECK_SIZE = 60;
 export const MAX_INK_COLORS = 2;
@@ -19,7 +20,7 @@ export function validateDeck(defIds: string[]): DeckValidation {
   const inks = new Set<string>();
   for (const id of defIds) {
     const def = getCard(id);
-    inks.add(def.ink);
+    for (const i of inksOfDef(def)) inks.add(i);
     copies.set(def.fullName, (copies.get(def.fullName) ?? 0) + 1);
   }
   if (inks.size > MAX_INK_COLORS) {

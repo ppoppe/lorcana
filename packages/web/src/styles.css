@@ -165,3 +165,6 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 .deckrow{display:flex;align-items:center;gap:8px;background:#141d2b;border-radius:12px;padding:8px 12px}.dinfo{flex:1;display:flex;flex-direction:column;gap:2px}
 .btn.danger{background:#c01818}
 .screen .row{flex-wrap:wrap}
+
+.card.dual{background:linear-gradient(160deg,color-mix(in srgb,var(--c) 70%,#fff 10%) 0%,color-mix(in srgb,var(--c) 55%,#000) 45%,color-mix(in srgb,var(--c2) 55%,#000) 55%,color-mix(in srgb,var(--c2) 70%,#fff 10%) 100%)}
+.brow.dual{border-image:linear-gradient(var(--c),var(--c2)) 1}

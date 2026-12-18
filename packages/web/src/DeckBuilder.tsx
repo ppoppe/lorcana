@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { implementedCards } from "../../engine/src/index";
+import { implementedCards, inksOfDef } from "../../engine/src/index";
 import type { CardType, InkColor } from "../../engine/src/index";
 import { CardView, rulesText } from "./CardView";
 import { check, countOf, deckStats, formatDeckText, newDeckId, parseDeckText, upsertDeck } from "./decks";
@@ -70,7 +70,7 @@ export function DeckBuilder({ deck, onClose }: { deck: SavedDeck; onClose: () =>
   const verdict = useMemo(() => check(cards), [cards]);
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return ALL.filter((c) => (!inks.size || inks.has(c.ink)) && (!types.size || types.has(c.type)) && (!costs.size || costs.has(Math.min(c.cost, 8)))
+    return ALL.filter((c) => (!inks.size || inksOfDef(c).some((i) => inks.has(i))) && (!types.size || types.has(c.type)) && (!costs.size || costs.has(Math.min(c.cost, 8)))
       && (!sets.size || (cardSets[c.id] ?? []).some((x) => sets.has(x))) && (!inkableOnly || c.inkable) && (!q || c.fullName.toLowerCase().includes(q)));
   }, [inks, types, costs, sets, inkableOnly, query]);
   const rows = Object.entries(cards).map(([cid, n]) => ({ c: implementedCards[cid], n })).filter((r) => r.c)
@@ -154,7 +154,7 @@ export function DeckBuilder({ deck, onClose }: { deck: SavedDeck; onClose: () =>
         </div>
         <div className="blist">
           {rows.map(({ c, n }) => c && (
-            <div key={c.id} className="brow" style={{ ["--c" as string]: `var(--${c.ink})` }}>
+            <div key={c.id} className={`brow ${c.ink2 ? "dual" : ""}`} style={{ ["--c" as string]: `var(--${c.ink})`, ["--c2" as string]: `var(--${c.ink2 ?? c.ink})` }}>
               <span className="bcost">{c.cost}</span>
               <span className="bname" onPointerUp={() => setInspect(c.id)}>{c.fullName}</span>
               <button className="step" onClick={() => change(c.id, -1)}>−</button><b className="bn">{n}</b><button className="step" onClick={() => change(c.id, 1)}>+</button>

@@ -1,12 +1,12 @@
 import { describe, expect, test } from "vitest";
-import { RandomBot, implementedCards, playGame, validateDeck } from "../src/index";
+import { RandomBot, implementedCards, inksOfDef, playGame, validateDeck } from "../src/index";
 
 const INKS = ["Amber", "Amethyst", "Emerald", "Ruby", "Sapphire", "Steel"] as const;
 const pool = Object.values(implementedCards);
 
 /** A legal 60-card deck from the cards of two inks (4 copies each, cheapest-first mix), or undefined if there are too few cards. */
 function deckFor(a: string, b: string): string[] | undefined {
-  const cards = pool.filter((c) => c.ink === a || c.ink === b).sort((x, y) => x.cost - y.cost || x.id.localeCompare(y.id));
+  const cards = pool.filter((c) => inksOfDef(c).every((i) => i === a || i === b)).sort((x, y) => x.cost - y.cost || x.id.localeCompare(y.id));
   if (cards.length < 15) return undefined;
   const ids: string[] = [];
   for (let copy = 0; copy < 4; copy++) for (const c of cards) if (ids.length < 60) ids.push(c.id);

@@ -4,7 +4,7 @@
  * Run: npm run cards:import -- 2 floodborn "Rise of the Floodborn"   (set number, file stem, display name)
  * Output is committed: packages/engine/src/cards/set-<stem>.ts (stats are public card data, like the starter decks).
  */
-import { writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { implementedCards } from "../packages/engine/src/index";
 import { slug } from "./lorcanajson";
 
@@ -24,25 +24,30 @@ const keywordOf = (a: Ab): string | undefined => {
     case "Evasive": case "Rush": case "Ward": case "Bodyguard": case "Support": case "Reckless": return `{ kind: "${a.keyword}" }`;
     case "Challenger": case "Singer": case "Resist": return n === undefined ? undefined : `{ kind: "${a.keyword}", value: ${n} }`;
     case "Shift": return n === undefined ? undefined : `{ kind: "Shift", cost: ${n} }`;
+    case "Puppy Shift": return n === undefined ? undefined : `{ kind: "Shift", cost: ${n}, variant: "Puppy" }`;
+    case "Universal Shift": return n === undefined ? undefined : `{ kind: "Shift", cost: ${n}, variant: "Universal" }`;
     default: return undefined;
   }
 };
 
+const outFile = new URL(`../packages/engine/src/cards/set-${stem}.ts`, import.meta.url);
+const previous = existsSync(outFile) ? readFileSync(outFile, "utf8") : "";
 const seen = new Set<string>(), lines: string[] = [], skipped = { abilities: 0, dual: 0, nonCharacter: 0, dup: 0 };
 for (const c of all.sort((a, b) => a.number - b.number)) {
   if (seen.has(c.fullName)) { skipped.dup++; continue; }
   seen.add(c.fullName);
   if (c.type !== "Character") { skipped.nonCharacter++; continue; }
-  if (!INKS.includes(c.color)) { skipped.dual++; continue; }
+  const [ink, ink2, ...extra] = c.color.split("-");
+  if (!ink || !INKS.includes(ink) || (ink2 !== undefined && !INKS.includes(ink2)) || extra.length) { skipped.dual++; continue; }
   const kws = (c.abilities ?? []).map((a) => (a.type === "keyword" ? keywordOf(a) : undefined));
   if (kws.some((k) => k === undefined)) { skipped.abilities++; continue; }
-  if (implementedCards[slug(c.fullName)]) continue; // already hand-coded elsewhere
+  if (implementedCards[slug(c.fullName)] && !previous.includes(JSON.stringify(c.fullName))) continue; // hand-coded elsewhere (cards this script generated earlier are regenerated)
   const cls = JSON.stringify(c.subtypes ?? []);
-  lines.push(`  character({ fullName: ${JSON.stringify(c.fullName)}, ink: "${c.color}", cost: ${c.cost}, inkable: ${c.inkwell}, classifications: ${cls}, stats: [${c.strength ?? 0}, ${c.willpower ?? 0}, ${c.lore ?? 0}]${kws.length ? `, keywords: [${kws.join(", ")}]` : ""} }),`);
+  lines.push(`  character({ fullName: ${JSON.stringify(c.fullName)}, ink: "${ink}", ${ink2 ? `ink2: "${ink2}", ` : ""}cost: ${c.cost}, inkable: ${c.inkwell}, classifications: ${cls}, stats: [${c.strength ?? 0}, ${c.willpower ?? 0}, ${c.lore ?? 0}]${kws.length ? `, keywords: [${kws.join(", ")}]` : ""} }),`);
 }
 
 const name = `${stem.replace(/-(\w)/g, (_m, ch: string) => ch.toUpperCase())}Cards`;
-writeFileSync(new URL(`../packages/engine/src/cards/set-${stem}.ts`, import.meta.url), `import { registerCard } from "../registry";
+writeFileSync(outFile, `import { registerCard } from "../registry";
 import type { CardDefinition } from "../types";
 import { character } from "./helpers";
 
@@ -52,4 +57,4 @@ ${lines.join("\n")}
 ];
 for (const c of ${name}) registerCard(c);
 `);
-console.log(`${title}: wrote ${lines.length} characters; skipped ${skipped.abilities} with abilities, ${skipped.dual} dual-ink, ${skipped.nonCharacter} items/actions/locations`);
+console.log(`${title}: wrote ${lines.length} characters; skipped ${skipped.abilities} with abilities, ${skipped.dual} unrecognised-ink, ${skipped.nonCharacter} items/actions/locations`);

@@ -11,7 +11,7 @@ export type Keyword =
   | { kind: "Challenger"; value: number }
   | { kind: "Singer"; value: number }
   | { kind: "Resist"; value: number }
-  | { kind: "Shift"; cost: number };
+  | { kind: "Shift"; cost: number; variant?: "Puppy" | "Universal" }; // Puppy Shift: onto a Puppy character; Universal Shift: onto any character of yours
 
 /**
  * A predicate on cards, used everywhere a card is described: targets, conditions, statics, event subjects.
@@ -27,6 +27,7 @@ export interface CardFilter {
   classifications?: string[]; // any of
   damaged?: boolean;
   exerted?: boolean;
+  minStrength?: number; // printed + timed
   minWillpower?: number; // printed + timed (statics not counted)
   maxCost?: number;
   hasKeyword?: Keyword["kind"]; // printed + timed (statics not counted)
@@ -62,11 +63,11 @@ export interface TargetFilter extends CardFilter {
 export type TargetSpec = "none" | "previous" | "self" | "trigger" | TargetFilter;
 
 export type StatName = "strength" | "willpower" | "lore" | "cost";
-export type FlagName = "cantQuest" | "cantChallenge" | "mustQuest";
+export type FlagName = "cantQuest" | "cantChallenge" | "mustQuest" | "cantBeChallenged" | "canChallengeReady";
 
 /** A change to a card: stats, a granted keyword, or a restriction. Used by timed modifiers and static abilities. */
 export type Mod =
-  | { kind: "stat"; stat: StatName; amount: number; per?: "damage" | "opposingHand" } // `per`: amount for each damage on the card / each card in its opponent's hand
+  | { kind: "stat"; stat: StatName; amount: number; per?: "damage" | "opposingHand" | "otherOwnCharacters" } // `per`: amount for each damage on the card / each card in its opponent's hand
   | { kind: "keyword"; keyword: Keyword }
   | { kind: "flag"; flag: FlagName }
   | { kind: "actionCost"; action: "quest" | "challenge"; ink: number } // pay extra ink each time
@@ -114,7 +115,10 @@ export type Condition =
   | { kind: "not"; of: Condition }
   | { kind: "handSize"; side: "own" | "opposing"; min?: number; max?: number } // cards in that player's hand
   | { kind: "sourceStat"; stat: StatName; min: number } // the ability's own card has at least this much (printed + timed modifiers)
-  | { kind: "turn"; whose: "own" | "opposing" }; // it is the controller's / an opponent's turn // the ability's own card is exerted (it entered exerted)
+  | { kind: "turn"; whose: "own" | "opposing" }
+  | { kind: "sourceDamaged"; damaged: boolean } // the ability's own card has (or has no) damage
+  | { kind: "moreCardsInHand" } // you have more cards in hand than each opponent
+  | { kind: "inDiscard"; types: CardType[]; min?: number }; // your discard holds at least `min` (default 1) cards of these types // it is the controller's / an opponent's turn // the ability's own card is exerted (it entered exerted)
 
 /** How long a timed modifier lasts: "nextTurn" = until the start of the controller's next turn. */
 /** "theirNextTurn" = until the end of the next turn of the chosen card's owner. */
@@ -139,6 +143,7 @@ export interface EffectParamsMap {
   discardToDeck: undefined; // the chosen card in your discard goes on top of your deck
   discountNext: { ink: number; types: CardType[] }; // the next card of these types you play this turn costs less
   /** Return the chosen card to its owner's hand; optionally someone draws (`who`), only if the card had `ifClass`. */
+  playFree: { rush?: boolean }; // the chosen card in your hand is played without paying (a Character, Item or Action)
   returnFromDiscard: undefined; // the chosen card in your discard goes to your hand
   bounce: { draw?: { n: number; who: "owner" | "controller"; ifClass?: string } };
 }
@@ -189,12 +194,16 @@ export interface EffectFrame {
   discardCard?: CardInstance; // an action/song goes to the discard once it has finished resolving
 }
 
+/** The ink colors a card belongs to (one, or two for dual-ink cards). */
+export const inksOfDef = (def: { ink: InkColor; ink2?: InkColor }): InkColor[] => (def.ink2 ? [def.ink, def.ink2] : [def.ink]);
+
 export interface CardDefinition {
   id: string; // unique per full name, e.g. "woody-waiting-for-a-friend"
   name: string; // base name, e.g. "Woody"
   version?: string; // e.g. "Waiting for a Friend"
   fullName: string;
   ink: InkColor;
+  ink2?: InkColor; // dual-ink cards: the deck counts both colors
   type: CardType;
   cost: number;
   inkable: boolean;
