@@ -1,8 +1,8 @@
 # Project Plan — Lorcana Sim & iPad Trainer
 
 ## Next Up
-- 1.6 and 1.6a done: all 34 Tier 1 cards registered. Next: 1.7 (Tier 2 cards + the two 60-card deck JSONs); look up the Tier 2 list in one batch first.
-- Mechanisms in place: events/turn log, derived stats, timed modifiers, statics, target filters (zone/chooser), "if you do", action costs, enter-exerted, banished-in-challenge.
+- 1.6 and 1.6a done, then the engine foundation was consolidated after an Opus review: moveCard/dealDamage/checkGameState, typed effect params + addMod, one CardFilter/EventFilter + single `On` trigger, abilitiesOf, one Cost/planAction path with separate card cost vs play price (discounts).
+- Next: 1.7 (Tier 2 cards + the two 60-card deck JSONs); look up the Tier 2 list in one batch first. Deferred from the review: generic `choose` pending choice (do when a card needs "chosen opponent" or multi-pick); Reckless must-challenge rule; Shift (build on planAction/playCard).
 
 ---
 

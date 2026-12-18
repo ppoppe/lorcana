@@ -63,7 +63,8 @@ export type Mod =
   | { kind: "stat"; stat: StatName; amount: number }
   | { kind: "keyword"; keyword: Keyword }
   | { kind: "flag"; flag: FlagName }
-  | { kind: "actionCost"; action: "quest" | "challenge"; ink: number }; // pay extra ink each time
+  | { kind: "actionCost"; action: "quest" | "challenge"; ink: number } // pay extra ink each time
+  | { kind: "discount"; ink: number }; // pay less to play (the card's cost is unchanged)
 
 export type Expiry = { until: "endOfTurn" } | { until: "startOfTurn"; player: 0 | 1 };
 
@@ -79,6 +80,7 @@ export interface Modifier {
 /** A static ability's effect: applies to matching cards in play while the source is in play (and `when` holds). */
 export interface StaticEffect {
   to: CardFilter;
+  zone?: "play" | "hand"; // where the affected card is; default "play" ("hand": discounts)
   mod: Mod;
   when?: Condition;
 }

@@ -1,7 +1,7 @@
 import { getCard } from "./registry";
 import { advance, answerPending, emit, startAbility, startAction } from "./resolver";
 import { shuffle } from "./rng";
-import { actionCost, cost, expireModifiers, getKeyword, hasFlag, hasKeyword, lore, strength, willpower } from "./derived";
+import { abilitiesOf, actionCost, cost, expireModifiers, getKeyword, hasFlag, hasKeyword, lore, playPrice, strength, willpower } from "./derived";
 import { findCard, findKeyword, other } from "./util";
 import type {
   Action, CardDefinition, CardInstance, GameState, PendingChoice, PlayerState,
@@ -94,24 +94,89 @@ function find(list: CardInstance[], uid: number): CardInstance | undefined {
 }
 
 const isChar = (c: CardInstance): boolean => getCard(c.defId).type === "Character";
-const canAct = (c: CardInstance): boolean => isChar(c) && c.dry && !c.exerted;
 const canEnterExerted = (def: CardDefinition): boolean =>
   def.type === "Character" && (!!def.mayEnterExerted || !!findKeyword(def, "Bodyguard"));
-function canQuest(state: GameState, p: 0 | 1, c: CardInstance): boolean {
-  return canAct(c) && !hasFlag(state, c, "cantQuest") && actionCost(state, c, "quest") <= readyInk(state.players[p]);
+
+/** What an action costs: ink to pay and cards to exert. Every action's price goes through this. */
+interface Cost { ink: number; exert: number[] }
+const FREE: Cost = { ink: 0, exert: [] };
+
+/** Build a cost if it can be paid now: enough ready ink, and each card to exert is ready (dry unless `wetOk`). */
+function mkCost(state: GameState, p: 0 | 1, spec: { ink?: number; exert?: number[]; wetOk?: boolean }): Cost | undefined {
+  const pl = state.players[p];
+  const c: Cost = { ink: spec.ink ?? 0, exert: spec.exert ?? [] };
+  if (c.ink > readyInk(pl)) return undefined;
+  for (const uid of c.exert) {
+    const x = find(pl.play, uid);
+    if (!x || x.exerted || (isChar(x) && !x.dry && !spec.wetOk)) return undefined;
+  }
+  return c;
 }
 
-function payInk(pl: PlayerState, cost: number): void {
-  let left = cost;
+function pay(state: GameState, p: 0 | 1, cost: Cost): void {
+  const pl = state.players[p];
+  let left = cost.ink;
   for (const i of pl.inkwell) if (left > 0 && !i.exerted) { i.exerted = true; left--; }
+  for (const uid of cost.exert) { const x = find(pl.play, uid); if (x) x.exerted = true; }
 }
 
+/**
+ * The one legality rule per action: returns what it costs, or undefined when it can't be done now.
+ * `legalActions` lists candidates and keeps those that pass; `apply` refuses the rest.
+ */
+function planAction(state: GameState, p: 0 | 1, a: Action): Cost | undefined {
+  const pl = state.players[p];
+  const opp = state.players[other(p)];
+  switch (a.type) {
+    case "INK_CARD": {
+      const c = find(pl.hand, a.uid);
+      return c && !pl.inkedThisTurn && getCard(c.defId).inkable ? FREE : undefined;
+    }
+    case "PLAY_CARD": {
+      const c = find(pl.hand, a.uid);
+      if (!c || (a.exerted && !canEnterExerted(getCard(c.defId)))) return undefined;
+      return mkCost(state, p, { ink: playPrice(state, c) });
+    }
+    case "SING_SONG": {
+      const song = find(pl.hand, a.songUid);
+      const singer = find(pl.play, a.singerUid);
+      if (!song || !singer || getCard(song.defId).type !== "Song" || !isChar(singer)) return undefined;
+      if (singValue(state, singer) < cost(state, song)) return undefined;
+      return mkCost(state, p, { exert: [singer.uid] });
+    }
+    case "QUEST": {
+      const c = find(pl.play, a.uid);
+      if (!c || !isChar(c) || hasFlag(state, c, "cantQuest")) return undefined;
+      return mkCost(state, p, { ink: actionCost(state, c, "quest"), exert: [c.uid] });
+    }
+    case "CHALLENGE": {
+      const at = find(pl.play, a.attacker);
+      const d = find(opp.play, a.defender);
+      if (!at || !d || !canChallenge(state, p, at, d)) return undefined;
+      return mkCost(state, p, { ink: actionCost(state, at, "challenge"), exert: [at.uid], wetOk: hasKeyword(state, at, "Rush") });
+    }
+    case "MOVE_TO_LOCATION": {
+      const c = find(pl.play, a.uid);
+      const l = find(pl.play, a.locationUid);
+      if (!c || !l || !isChar(c) || getCard(l.defId).type !== "Location" || l.uid === c.atLocation) return undefined;
+      return mkCost(state, p, { ink: getCard(l.defId).moveCost ?? 0 });
+    }
+    case "USE_ABILITY": {
+      const c = find(pl.play, a.uid);
+      const t = c && abilitiesOf(state, c)[a.abilityIndex]?.trigger;
+      if (!c || !t || t.kind !== "Activated") return undefined;
+      return mkCost(state, p, { ink: t.inkCost, exert: t.exert ? [c.uid] : [] });
+    }
+    case "PASS_TURN":
+      return FREE;
+    default:
+      return undefined;
+  }
+}
 
 function canChallenge(state: GameState, p: 0 | 1, a: CardInstance, d: CardInstance): boolean {
   const ad = getCard(a.defId);
-  if (ad.type !== "Character" || a.exerted || hasFlag(state, a, "cantChallenge")) return false;
-  if (actionCost(state, a, "challenge") > readyInk(state.players[p])) return false;
-  if (!a.dry && !hasKeyword(state, a, "Rush")) return false;
+  if (ad.type !== "Character" || hasFlag(state, a, "cantChallenge")) return false;
   const dd = getCard(d.defId);
   if (dd.type === "Location") return true;
   if (dd.type !== "Character" || !d.exerted) return false;
@@ -125,8 +190,8 @@ function canChallenge(state: GameState, p: 0 | 1, a: CardInstance, d: CardInstan
 }
 
 /** Singing: a character can exert to sing a song costing <= its cost (or Singer N). */
-function singValue(state: GameState, p: 0 | 1, c: CardInstance): number {
-  return Math.max(cost(state, p, c), getKeyword(state, c, "Singer")?.value ?? 0);
+function singValue(state: GameState, c: CardInstance): number {
+  return Math.max(cost(state, c), getKeyword(state, c, "Singer")?.value ?? 0);
 }
 
 function pendingActions(pend: PendingChoice): Action[] {
@@ -150,46 +215,26 @@ export function legalActions(state: GameState): Action[] {
   if (state.phase === "mulligan") {
     return [{ type: "MULLIGAN", uids: [] }, { type: "MULLIGAN", uids: pl.hand.map((c) => c.uid) }];
   }
-  const opp = state.players[other(p)];
   const out: Action[] = [];
-  const ink = readyInk(pl);
+  const add = (a: Action): void => { if (planAction(state, p, a)) out.push(a); };
   for (const c of pl.hand) {
     const def = getCard(c.defId);
-    if (def.inkable && !pl.inkedThisTurn) out.push({ type: "INK_CARD", uid: c.uid });
-    if (cost(state, p, c) <= ink) {
-      out.push({ type: "PLAY_CARD", uid: c.uid });
-      if (canEnterExerted(def)) {
-        out.push({ type: "PLAY_CARD", uid: c.uid, exerted: true });
-      }
-    }
-    if (def.type === "Song") {
-      for (const s of pl.play) {
-        if (canAct(s) && singValue(state, p, s) >= cost(state, p, c)) out.push({ type: "SING_SONG", songUid: c.uid, singerUid: s.uid });
-      }
-    }
+    add({ type: "INK_CARD", uid: c.uid });
+    add({ type: "PLAY_CARD", uid: c.uid });
+    if (canEnterExerted(def)) add({ type: "PLAY_CARD", uid: c.uid, exerted: true });
+    if (def.type === "Song") for (const s of pl.play) add({ type: "SING_SONG", songUid: c.uid, singerUid: s.uid });
   }
   for (const c of pl.play) {
-    const def = getCard(c.defId);
-    if (def.type === "Character") {
-      if (canQuest(state, p, c)) out.push({ type: "QUEST", uid: c.uid });
-      for (const d of opp.play) {
-        if (canChallenge(state, p, c, d)) out.push({ type: "CHALLENGE", attacker: c.uid, defender: d.uid });
-      }
-      for (const l of pl.play) {
-        const ld = getCard(l.defId);
-        if (ld.type === "Location" && l.uid !== c.atLocation && (ld.moveCost ?? 0) <= ink) {
-          out.push({ type: "MOVE_TO_LOCATION", uid: c.uid, locationUid: l.uid });
-        }
-      }
+    if (isChar(c)) {
+      add({ type: "QUEST", uid: c.uid });
+      for (const d of state.players[other(p)].play) add({ type: "CHALLENGE", attacker: c.uid, defender: d.uid });
+      for (const l of pl.play) add({ type: "MOVE_TO_LOCATION", uid: c.uid, locationUid: l.uid });
     }
-    def.abilities.forEach((ab, abilityIndex) => {
-      if (ab.trigger.kind !== "Activated") return;
-      if (ab.trigger.exert && (c.exerted || (def.type === "Character" && !c.dry))) return;
-      if (ab.trigger.inkCost > ink) return;
-      out.push({ type: "USE_ABILITY", uid: c.uid, abilityIndex });
+    abilitiesOf(state, c).forEach((ab, abilityIndex) => {
+      if (ab.trigger.kind === "Activated") add({ type: "USE_ABILITY", uid: c.uid, abilityIndex });
     });
   }
-  out.push({ type: "PASS_TURN" });
+  add({ type: "PASS_TURN" });
   return out;
 }
 
@@ -246,6 +291,18 @@ export function reduce(prev: GameState, action: Action): GameState {
   return state;
 }
 
+/** Put a card from hand into play (or resolve it, for actions and songs) and announce it. One path for every way to play. */
+function playCard(state: GameState, p: 0 | 1, uid: number, exerted: boolean): void {
+  const pl = state.players[p];
+  const c = find(pl.hand, uid) as CardInstance;
+  const type = getCard(c.defId).type;
+  pl.hand = pl.hand.filter((x) => x.uid !== uid);
+  let subject = c;
+  if (type === "Action" || type === "Song") startAction(state, p, c);
+  else { subject = { ...c, dry: false, exerted }; pl.play.push(subject); } // wet ink
+  emit(state, { kind: "played", player: p, uid, defId: c.defId, cardType: type }, subject);
+}
+
 function apply(state: GameState, action: Action): void {
   if (state.pending) return answerPending(state, action);
 
@@ -269,61 +326,27 @@ function apply(state: GameState, action: Action): void {
     return;
   }
 
+  const price = planAction(state, p, action);
+  if (!price) throw new Error(`Illegal action: ${action.type}`);
+  pay(state, p, price);
+
   switch (action.type) {
     case "INK_CARD": {
-      const c = find(pl.hand, action.uid);
-      if (!c || pl.inkedThisTurn || !getCard(c.defId).inkable) throw new Error("Cannot ink");
-      moveCard(state, c.uid, "inkwell");
+      moveCard(state, action.uid, "inkwell");
       pl.inkedThisTurn = true;
       return;
     }
-    case "PLAY_CARD": {
-      const c = find(pl.hand, action.uid);
-      if (!c) throw new Error("Card not in hand");
-      const def = getCard(c.defId);
-      const price = cost(state, p, c);
-      if (price > readyInk(pl)) throw new Error("Not enough ink");
-      if (action.exerted && !canEnterExerted(def)) {
-        throw new Error("This card cannot enter exerted");
-      }
-      payInk(pl, price);
-      pl.hand = pl.hand.filter((x) => x.uid !== c.uid);
-      if (def.type === "Action" || def.type === "Song") {
-        startAction(state, p, c);
-        emit(state, { kind: "played", player: p, uid: c.uid, defId: c.defId, cardType: def.type }, c);
-      } else {
-        const inPlay = { ...c, dry: false, exerted: !!action.exerted }; // wet ink
-        pl.play.push(inPlay);
-        emit(state, { kind: "played", player: p, uid: c.uid, defId: c.defId, cardType: def.type }, inPlay);
-      }
-      return;
-    }
-    case "SING_SONG": {
-      const song = find(pl.hand, action.songUid);
-      const singer = find(pl.play, action.singerUid);
-      if (!song || !singer || getCard(song.defId).type !== "Song") throw new Error("Cannot sing");
-      if (!canAct(singer) || singValue(state, p, singer) < cost(state, p, song)) throw new Error("Singer cannot sing this song");
-      singer.exerted = true;
-      pl.hand = pl.hand.filter((x) => x.uid !== song.uid);
-      startAction(state, p, song);
-      emit(state, { kind: "played", player: p, uid: song.uid, defId: song.defId, cardType: "Song" }, song);
-      return;
-    }
+    case "PLAY_CARD": return playCard(state, p, action.uid, !!action.exerted);
+    case "SING_SONG": return playCard(state, p, action.songUid, false);
     case "QUEST": {
-      const c = find(pl.play, action.uid);
-      if (!c || !canQuest(state, p, c)) throw new Error("Cannot quest");
-      payInk(pl, actionCost(state, c, "quest"));
-      c.exerted = true;
+      const c = find(pl.play, action.uid) as CardInstance;
       gainLore(state, p, lore(state, c));
       emit(state, { kind: "quested", player: p, uid: c.uid, defId: c.defId, cardType: "Character" }, c);
       return;
     }
     case "CHALLENGE": {
-      const a = find(pl.play, action.attacker);
-      const d = find(opp.play, action.defender);
-      if (!a || !d || !canChallenge(state, p, a, d)) throw new Error("Cannot challenge");
-      payInk(pl, actionCost(state, a, "challenge"));
-      a.exerted = true;
+      const a = find(pl.play, action.attacker) as CardInstance;
+      const d = find(opp.play, action.defender) as CardInstance;
       const challenger = getKeyword(state, a, "Challenger")?.value ?? 0;
       const toDefender = strength(state, a) + challenger; // damage is simultaneous
       const toAttacker = strength(state, d);
@@ -334,25 +357,11 @@ function apply(state: GameState, action: Action): void {
       return;
     }
     case "MOVE_TO_LOCATION": {
-      const c = find(pl.play, action.uid);
-      const l = find(pl.play, action.locationUid);
-      if (!c || !l || !isChar(c) || getCard(l.defId).type !== "Location") throw new Error("Cannot move");
-      const cost = getCard(l.defId).moveCost ?? 0;
-      if (cost > readyInk(pl)) throw new Error("Not enough ink");
-      payInk(pl, cost);
-      c.atLocation = l.uid;
+      (find(pl.play, action.uid) as CardInstance).atLocation = action.locationUid;
       return;
     }
     case "USE_ABILITY": {
-      const c = find(pl.play, action.uid);
-      const def = c && getCard(c.defId);
-      const ab = def?.abilities[action.abilityIndex];
-      if (!c || !def || !ab || ab.trigger.kind !== "Activated") throw new Error("Cannot use ability");
-      if (ab.trigger.exert && (c.exerted || (def.type === "Character" && !c.dry))) throw new Error("Not ready");
-      if (ab.trigger.inkCost > readyInk(pl)) throw new Error("Not enough ink");
-      if (ab.trigger.exert) c.exerted = true;
-      payInk(pl, ab.trigger.inkCost);
-      startAbility(state, p, c, action.abilityIndex);
+      startAbility(state, p, find(pl.play, action.uid) as CardInstance, action.abilityIndex);
       return;
     }
     case "PASS_TURN": {

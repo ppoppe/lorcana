@@ -25,18 +25,21 @@ export function abilitiesOf(state: GameState, card: CardInstance): AbilityDef[] 
 function modsFor(state: GameState, card: CardInstance, statics: boolean): Mod[] {
   const out: Mod[] = [];
   for (const m of state.modifiers) if (m.uid === card.uid) out.push(m.mod);
-  const here = locate(state, card.uid);
+  const here = findCard(state, card.uid);
   if (!statics || !here) return out;
-  for (const p of [0, 1] as const) {
-    for (const src of state.players[p].play) {
-      for (const ab of abilitiesOf(state, src)) {
-        if (ab.trigger.kind !== "Static") continue;
-        for (const se of ab.statics ?? []) {
-          const subject = { controller: p, sourceUid: src.uid };
-          if (!matchesCard(state, se.to, card, here.p, subject, se.to.self ? undefined : ["Character"])) continue;
-          if (se.when && !conditionHolds(state, se.when, p, src.uid)) continue;
-          out.push(se.mod);
-        }
+  // Static sources: cards in play, plus the card itself while in hand (its own "pay less" abilities work from hand).
+  const sources: { p: 0 | 1; src: CardInstance }[] = [];
+  for (const p of [0, 1] as const) for (const src of state.players[p].play) sources.push({ p, src });
+  if (here.zone === "hand") sources.push({ p: here.p, src: here.card });
+  for (const { p, src } of sources) {
+    for (const ab of abilitiesOf(state, src)) {
+      if (ab.trigger.kind !== "Static") continue;
+      for (const se of ab.statics ?? []) {
+        if ((se.zone ?? "play") !== here.zone) continue;
+        const subject = { controller: p, sourceUid: src.uid };
+        if (!matchesCard(state, se.to, card, here.p, subject, se.to.self ? undefined : ["Character"])) continue;
+        if (se.when && !conditionHolds(state, se.when, p, src.uid)) continue;
+        out.push(se.mod);
       }
     }
   }
@@ -55,17 +58,13 @@ export const strength = (s: GameState, c: CardInstance): number => stat(s, c, "s
 export const willpower = (s: GameState, c: CardInstance): number => stat(s, c, "willpower");
 export const lore = (s: GameState, c: CardInstance): number => stat(s, c, "lore");
 
-/** Ink cost to play: printed, timed modifiers, and the card's own static reductions. */
-export function cost(state: GameState, player: 0 | 1, card: CardInstance): number {
-  let v = getCard(card.defId).cost;
-  for (const m of state.modifiers) if (m.uid === card.uid && m.mod.kind === "stat" && m.mod.stat === "cost") v += m.mod.amount;
-  for (const ab of getCard(card.defId).abilities) {
-    if (ab.trigger.kind !== "Static") continue;
-    for (const se of ab.statics ?? []) {
-      if (!se.to.self || se.mod.kind !== "stat" || se.mod.stat !== "cost") continue;
-      if (!se.when || conditionHolds(state, se.when, player, card.uid)) v += se.mod.amount;
-    }
-  }
+/** A card's cost (what singing and "cost N or less" see): printed value plus modifiers. */
+export const cost = (state: GameState, card: CardInstance): number => stat(state, card, "cost");
+
+/** What the player actually pays in ink: the cost minus discounts ("you pay 1 less"). Discounts never change the cost. */
+export function playPrice(state: GameState, card: CardInstance): number {
+  let v = cost(state, card);
+  for (const m of modsFor(state, card, true)) if (m.kind === "discount") v -= m.ink;
   return Math.max(0, v);
 }
 

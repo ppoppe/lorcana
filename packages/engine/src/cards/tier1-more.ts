@@ -27,7 +27,7 @@ export const tier1MoreCards = [
   character({ fullName: "Will o' the Wisp - Forest Spirit", ink: "Amethyst", cost: 1, inkable: true, classifications: ["Storyborn"], stats: [0, 3, 1],
     abilities: [ability("COME ON OUT", onBanished(undefined, { inChallenge: true }), { effectId: "returnToHand", optional: true })] }),
   character({ fullName: "Bullseye - Loyal Horse", ink: "Amber", cost: 3, inkable: true, classifications: ["Storyborn", "Ally", "Toy"], stats: [4, 3, 1],
-    abilities: [{ name: "LET'S RIDE", trigger: { kind: "Static" }, steps: [], statics: [{ to: { self: true }, mod: { kind: "stat", stat: "cost", amount: -1 }, when: { kind: "exists", filter: { side: "own", names: ["Woody", "Jessie"] } } }] }] }),
+    abilities: [{ name: "LET'S RIDE", trigger: { kind: "Static" }, steps: [], statics: [{ to: { self: true }, zone: "hand", mod: { kind: "discount", ink: 1 }, when: { kind: "exists", filter: { side: "own", names: ["Woody", "Jessie"] } } }] }] }),
   character({ fullName: "RC - Remote-Controlled Car", ink: "Emerald", cost: 1, inkable: true, classifications: ["Storyborn", "Ally", "Toy", "Racer"], stats: [3, 2, 2],
     abilities: [{ name: "LOW BATTERIES", trigger: { kind: "Static" }, steps: [], statics: [
       { to: { self: true }, mod: { kind: "actionCost", action: "quest", ink: 1 } },

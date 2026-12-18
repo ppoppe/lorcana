@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
-  addModifier, createGame, matchesCard, dealDamage, moveCard, advance, reduce, registerCard, tier1ReadyCards,
+  addModifier, createGame, legalActions, matchesCard, playPrice, dealDamage, moveCard, advance, reduce, registerCard, tier1ReadyCards,
 } from "../src/index";
 import type { CardDefinition, EffectStep, CardInstance, GameState } from "../src/index";
 
@@ -100,5 +100,32 @@ describe("one filter vocabulary", () => {
     addModifier(s, a.uid, a.uid, { kind: "keyword", keyword: { kind: "Support" } }, { until: "endOfTurn" });
     s = reduce(s, { type: "QUEST", uid: a.uid });
     expect(s.pending?.kind).toBe("confirm");
+  });
+});
+
+describe("costs go through one path", () => {
+  registerCard({ ...base, id: "f-song", name: "Song", fullName: "Song", type: "Song", cost: 3, abilities: [] });
+  registerCard({ ...base, id: "f-bard", name: "Bard", fullName: "Bard", type: "Character", cost: 1, strength: 1, willpower: 2, lore: 1,
+    abilities: [{ name: "Encore", trigger: { kind: "Static" }, steps: [], statics: [
+      { to: { side: "own", types: ["Song"] }, zone: "hand", mod: { kind: "discount", ink: 1 } }] }] });
+
+  test("another card's static can discount cards in hand without changing their cost", () => {
+    const s = game();
+    const song = inst("f-song"); s.players[0].hand.push(song);
+    expect(playPrice(s, song)).toBe(3);
+    s.players[0].play.push(inst("f-bard"));
+    expect(playPrice(s, song)).toBe(2);
+  });
+  test("a discount does not let a cheap singer sing: singing compares against the card's cost", () => {
+    const s = game();
+    const song = inst("f-song"); s.players[0].hand.push(song);
+    const singer = inst("f-bard"); s.players[0].play.push(singer); // cost 1 < song cost 3, even with the discount
+    expect(legalActions(s).some((a) => a.type === "SING_SONG")).toBe(false);
+  });
+  test("an illegal action is refused by apply with the same rule legalActions uses", () => {
+    const s = game();
+    const c = inst("f-song"); s.players[0].hand.push(c); // no ink in the well
+    expect(legalActions(s).some((a) => a.type === "PLAY_CARD")).toBe(false);
+    expect(() => reduce(s, { type: "PLAY_CARD", uid: c.uid })).toThrow(/Illegal/);
   });
 });

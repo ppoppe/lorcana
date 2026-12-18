@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
-  DecisionLogger, createGame, cost, getCard, hasKeyword, implementedCards, legalActions, nextFloat, parseJsonl,
+  DecisionLogger, createGame, cost, playPrice, getCard, hasKeyword, implementedCards, legalActions, nextFloat, parseJsonl,
   registerCard, replayLog, reduce, stepLogged, strength, tier1MoreCards, tier1ModifierCards, tier1ReadyCards,
 } from "../src/index";
 import type { CardInstance, GameState } from "../src/index";
@@ -29,7 +29,7 @@ registerCard({ // synthetic cost-reduction card (Bullseye-style)
   id: "m-cheap", name: "Cheap", fullName: "Cheap", ink: "Amber", type: "Character", cost: 3, inkable: true,
   classifications: [], strength: 1, willpower: 1, lore: 1, keywords: [],
   abilities: [{ name: "Discount", trigger: { kind: "Static" }, steps: [], statics: [{
-    to: { self: true }, mod: { kind: "stat", stat: "cost", amount: -1 },
+    to: { self: true }, zone: "hand", mod: { kind: "discount", ink: 1 },
     when: { kind: "exists", filter: { side: "own", names: ["Woody"] } },
   }] }],
 });
@@ -78,13 +78,14 @@ describe("statics", () => {
     foe.damage = 1;
     expect(strength(s, q)).toBe(4);
   });
-  test("a cost-reduction static applies while the condition holds", () => {
+  test("a discount static lowers the price, not the cost, while the condition holds", () => {
     const s = game();
     const c = inst("m-cheap");
-    expect(cost(s, 0, c)).toBe(3);
-    s.players[0].play.push(inst("woody-waiting-for-a-friend"));
-    expect(cost(s, 0, c)).toBe(2);
     s.players[0].hand.push(c);
+    expect(playPrice(s, c)).toBe(3);
+    s.players[0].play.push(inst("woody-waiting-for-a-friend"));
+    expect(playPrice(s, c)).toBe(2);
+    expect(cost(s, c)).toBe(3); // singing and "cost N or less" still see 3
     expect(legalActions(s).some((a) => a.type === "PLAY_CARD" && a.uid === c.uid)).toBe(true);
     const paid = reduce(s, { type: "PLAY_CARD", uid: c.uid });
     expect(paid.players[0].inkwell.filter((i) => i.exerted)).toHaveLength(2);
