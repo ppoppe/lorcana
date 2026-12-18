@@ -2,7 +2,7 @@
 
 ## Next Up
 - 1.6a infrastructure and its 5 acceptance cards are done. Next: register the remaining Tier 1 section B cards (data/tier1-oracle-lookup.md); still missing: opponent discard, extra costs on quest/challenge (RC), enter-exerted option, two-target moves, "banished in a challenge", Daisy/Pluto/Donald quest triggers.
-- Inkable flag is unverified for Goofy, Daisy, Pluto, Donald, Mirage, Chip, Sneezy, Will o' the Wisp, Bullseye, RC, MacGuffin, Violet, Julieta; look up before registering.
+- Inkable flags verified (lookup doc section D).
 
 ---
 
