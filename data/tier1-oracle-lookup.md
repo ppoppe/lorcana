@@ -2,11 +2,10 @@
 
 Symbols: ¤ strength, ⛉ willpower, ◊ lore, ⬡ ink. Stats = cost, str/will/lore. "set" = oracle set with the printing.
 
-## Not in oracle (need user lookup)
-Julieta Madrigal - Caring Baker; The Queen - Evil Ruler; Buzz Lightyear - Space Ranger; Mr. Incredible - Bob Parr; Mickey Mouse - Experienced Traveler.
-(Set 12 in the oracle is a 206-card preview; these may be absent from it, or from other sets.)
+## Source notes
+Most rows come from lorcana-oracle. Five cards were missing from its set 12 preview and were read from the official card gallery (cards.disneylorcana.com): Julieta Madrigal - Caring Baker, The Queen - Evil Ruler, Buzz Lightyear - Space Ranger, Mr. Incredible - Bob Parr, Mickey Mouse - Experienced Traveler.
 
-## A. Ready now: vanilla or already-supported keywords (12)
+## A. Ready now: vanilla or already-supported keywords (14)
 | Card | Ink | Stats | Classifications | Text | Set |
 |---|---|---|---|---|---|
 | Peter Pan - Searching Far and Wide | Emerald | 3, 3/3/2 | Dreamborn Hero | — | 12 |
@@ -21,8 +20,10 @@ Julieta Madrigal - Caring Baker; The Queen - Evil Ruler; Buzz Lightyear - Space 
 | Dash Parr - Super Speedy | Ruby | 5, 6/5/1 | Storyborn Super Hero | Rush | 12 |
 | Elinor - Bespelled Queen | Amethyst | 4, 3/4/2 | Storyborn Queen | Challenger +2 | 12 |
 | Rabbit - Fed Up | Amethyst | 3, 1/4/2 | Storyborn Ally | Challenger +3 | 11 |
+| Buzz Lightyear - Space Ranger | Emerald | 2, 3/3/1 | Storyborn Hero Toy Captain | — | 12 |
+| Mr. Incredible - Bob Parr | Ruby | 1, 2/2/1 | Storyborn Super Hero | — | 12 |
 
-## B. Need new engine features (15)
+## B. Need new engine features (18)
 | Card | Ink | Stats | Classifications | Text | Needs |
 |---|---|---|---|---|---|
 | LeFou - Instigator (set 1/9) | Ruby | 2, 2/2/1 | Dreamborn Ally | On play: ready chosen character; they can't quest this turn | ready + "can't quest this turn" flag |
@@ -39,6 +40,9 @@ Julieta Madrigal - Caring Baker; The Queen - Evil Ruler; Buzz Lightyear - Space 
 | Bullseye - Loyal Horse (12) | Amber | 3, 4/3/1 | Storyborn Ally Toy | If you have Woody or Jessie in play, pay 1 less | static cost reduction |
 | RC - Remote-Controlled Car (12) | Emerald | 1, 3/2/2 | Storyborn Ally Toy Racer | Can't quest or challenge unless you pay 1 ⬡ each time | extra cost on quest/challenge |
 | Lord MacGuffin - Clever Swordsman (12) | Emerald | 5, 6/4/2 | Storyborn Ally | May enter play exerted to deal 3 damage to chosen damaged character | enter-exerted option + conditional effect |
+| Julieta Madrigal - Caring Baker (12) | Amber | 1, 1/2/1 | Dreamborn Mentor Madrigal | On play and whenever she quests: may remove up to 1 damage from chosen character or location | optional ("may") choice, heal target includes locations |
+| The Queen - Evil Ruler (12) | Emerald | 1, 2/1/1 | Storyborn Villain Queen Sorcerer | While an opposing damaged character is in play, this character gets +2 ¤ | conditional static stat bonus |
+| Mickey Mouse - Experienced Traveler (12) | Amethyst | 3, 2/3/1 | Dreamborn Hero Sorcerer (not inkable) | Quests, if you played another character this turn: may draw | played-this-turn, optional choice |
 | Violet Parr - Learning New Powers (12) | Amethyst | 3, 4/2/1 | Storyborn Super Hero | Evasive. On play: may move 1 damage from chosen character to chosen opposing character | two-target choice |
 
 ## C. Done in pilot

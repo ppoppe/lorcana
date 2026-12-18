@@ -1,7 +1,7 @@
 # Project Plan — Lorcana Sim & iPad Trainer
 
 ## Next Up
-- Item 1.6 Tier 1: pilot done (2 Woodys + pending-choice mechanic). Remaining Tier 1 needs: static abilities (Bo Peep grants Bodyguard, Bullseye cost reduction), Shift, Reckless/Resist, OnBanished/OnChallenge triggers. Look up cards in batches via lorcana-oracle; Andy's Room (Tier 2) needs a location static.
+- Item 1.6 Tier 1: 16 of 34 cards registered (2 Woodys + 14 ready). Next: mechanisms in order — (1) ready + "can't quest this turn" (LeFou, Goofy, Daisy), (2) played-another-character-this-turn + optional "may" choice (Daisy, Pluto, Donald, Mirage, Chip, Mickey, Julieta), then Sneezy lore bonus, OnBanished (Sleepy, Wisp), statics (Bo Peep, Bullseye, The Queen), RC, MacGuffin, Violet. See data/tier1-oracle-lookup.md.
 
 ---
 
