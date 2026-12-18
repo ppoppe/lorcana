@@ -2,6 +2,10 @@ import { beforeEach, describe, expect, test } from "vitest";
 import { createGame, reduce, registerCard, registerEffect } from "../src/index";
 import type { AbilityDef, CardDefinition, CardInstance, GameState, Watch } from "../src/index";
 
+declare module "../src/types" {
+  interface EffectParamsMap { "e-mark": { v: string } }
+}
+
 const marks: string[] = [];
 registerEffect("e-mark", (_s, c) => { marks.push(String(c.params.v)); });
 

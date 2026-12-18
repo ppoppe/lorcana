@@ -2,25 +2,42 @@ import { banishCard, dealDamage, draw, gainLore, moveCard } from "./game";
 import { getCard, registerEffect } from "./registry";
 import { addModifier, strength } from "./derived";
 import { findCard, locate } from "./util";
-import type { Expiry } from "./types";
 
-const num = (v: unknown, d = 1): number => (typeof v === "number" ? v : d);
-
-/** Built-in effect library referenced by AbilityDef.effectId. */
-registerEffect("draw", (s, c) => draw(s, c.player, num(c.params.n)));
-registerEffect("gainLore", (s, c) => gainLore(s, c.player, num(c.params.n)));
+/** Built-in effect library. Params are typed per effect id in EffectParamsMap. */
+registerEffect("draw", (s, c) => draw(s, c.player, c.params.n));
+registerEffect("gainLore", (s, c) => gainLore(s, c.player, c.params.n));
 registerEffect("damage", (s, c) => {
-  const t = c.targetUid === undefined ? undefined : locate(s, c.targetUid);
-  if (!t) return;
-  dealDamage(s, t.card, num(c.params.n));
+  for (const uid of c.targets) { const t = locate(s, uid); if (t) dealDamage(s, t.card, c.params.n); }
 });
 registerEffect("heal", (s, c) => {
-  const t = c.targetUid === undefined ? undefined : locate(s, c.targetUid);
-  if (t) t.card.damage = Math.max(0, t.card.damage - num(c.params.n));
+  for (const uid of c.targets) { const t = locate(s, uid); if (t) t.card.damage = Math.max(0, t.card.damage - c.params.n); }
 });
 registerEffect("banish", (s, c) => {
-  const t = c.targetUid === undefined ? undefined : locate(s, c.targetUid);
-  if (t) banishCard(s, t.p, t.card);
+  for (const uid of c.targets) { const t = locate(s, uid); if (t) banishCard(s, t.p, t.card); }
+});
+registerEffect("ready", (s, c) => {
+  for (const uid of c.targets) { const t = locate(s, uid); if (t) t.card.exerted = false; }
+});
+registerEffect("discard", (s, c) => {
+  for (const uid of c.targets) if (findCard(s, uid)?.zone === "hand") moveCard(s, uid, "discard");
+});
+/** Return the source card from the discard to its owner's hand ("return this card to your hand"). */
+registerEffect("returnToHand", (s, c) => {
+  if (findCard(s, c.sourceUid)?.zone === "discard") moveCard(s, c.sourceUid, "hand");
+});
+
+/** One effect for every timed modifier: stats, granted keywords, restrictions, extra costs. */
+registerEffect("addMod", (s, c) => {
+  const expires = c.params.until === "nextTurn" ? { until: "startOfTurn" as const, player: c.player } : { until: "endOfTurn" as const };
+  for (const uid of c.targets) addModifier(s, uid, c.sourceUid, c.params.mod, expires);
+});
+
+/** Support: add the source character's strength to the chosen character's strength this turn. */
+registerEffect("supportBoost", (s, c) => {
+  const src = locate(s, c.sourceUid);
+  if (!src) return;
+  const amount = strength(s, src.card);
+  for (const uid of c.targets) addModifier(s, uid, c.sourceUid, { kind: "stat", stat: "strength", amount }, { until: "endOfTurn" });
 });
 
 /**
@@ -30,9 +47,9 @@ registerEffect("banish", (s, c) => {
  */
 registerEffect("lookTopPick", (s, c) => {
   const pl = s.players[c.player];
-  const n = Math.min(num(c.params.n), pl.deck.length);
-  const cls = typeof c.params.classification === "string" ? c.params.classification : "";
-  const loc = typeof c.params.orLocationNamed === "string" ? c.params.orLocationNamed : "";
+  const n = Math.min(c.params.n, pl.deck.length);
+  const cls = c.params.classification ?? "";
+  const loc = c.params.orLocationNamed ?? "";
   const options = pl.deck.slice(0, n).filter((card) => {
     const d = getCard(card.defId);
     return (d.type === "Character" && cls !== "" && d.classifications.includes(cls)) ||
@@ -43,45 +60,4 @@ registerEffect("lookTopPick", (s, c) => {
     return;
   }
   s.pending = { kind: "pickFromTop", player: c.player, sourceUid: c.sourceUid, n, options };
-});
-
-/** Support: add the source character's strength to the chosen character's strength this turn. */
-registerEffect("supportBoost", (s, c) => {
-  const src = locate(s, c.sourceUid);
-  if (src && c.targetUid !== undefined) {
-    addModifier(s, c.targetUid, c.sourceUid, { kind: "stat", stat: "strength", amount: strength(s, src.card) }, { until: "endOfTurn" });
-  }
-});
-
-const expiry = (c: { player: 0 | 1; params: Record<string, number | string | boolean> }): Expiry =>
-  c.params.until === "nextTurn" ? { until: "startOfTurn", player: c.player } : { until: "endOfTurn" };
-
-/** params: stat, amount, until ("endOfTurn" default | "nextTurn" = start of the controller's next turn). */
-registerEffect("modStat", (s, c) => {
-  const stat = c.params.stat;
-  if (c.targetUid === undefined || (stat !== "strength" && stat !== "willpower" && stat !== "lore" && stat !== "cost")) return;
-  addModifier(s, c.targetUid, c.sourceUid, { kind: "stat", stat, amount: num(c.params.amount) }, expiry(c));
-});
-
-/** params: flag ("cantQuest" | "cantChallenge"), until. */
-registerEffect("modFlag", (s, c) => {
-  const flag = c.params.flag;
-  if (c.targetUid === undefined || (flag !== "cantQuest" && flag !== "cantChallenge")) return;
-  addModifier(s, c.targetUid, c.sourceUid, { kind: "flag", flag }, expiry(c));
-});
-
-registerEffect("ready", (s, c) => {
-  const t = c.targetUid === undefined ? undefined : locate(s, c.targetUid);
-  if (t) t.card.exerted = false;
-});
-
-/** Discard the chosen card from a hand. */
-registerEffect("discard", (s, c) => {
-  const f = c.targetUid === undefined ? undefined : findCard(s, c.targetUid);
-  if (f?.zone === "hand") moveCard(s, f.card.uid, "discard");
-});
-
-/** Return the source card from the discard to its owner's hand ("return this card to your hand"). */
-registerEffect("returnToHand", (s, c) => {
-  if (findCard(s, c.sourceUid)?.zone === "discard") moveCard(s, c.sourceUid, "hand");
 });

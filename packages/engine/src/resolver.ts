@@ -8,7 +8,7 @@
  *   can be picked next; the other player's wait for their turn.
  * - Steps that need an answer set `state.pending` and stop; answering resumes resolution.
  */
-import { getCard, getEffect } from "./registry";
+import { getCard, runEffect } from "./registry";
 import { conditionHolds, hasKeyword } from "./derived";
 import { checkGameState, moveCard } from "./game";
 import { findCard, other } from "./util";
@@ -126,14 +126,15 @@ function runStep(state: GameState, f: EffectFrame): void {
   const skip = (): void => { f.index++; f.stage = "start"; f.prevRan = false; delete f.target; };
   if (step.ifPrevious && !f.prevRan) return skip();
   if (step.condition && !conditionHolds(state, step.condition, f.player, f.sourceUid)) return skip();
-  const run = (targetUid: number | undefined): void => {
+  const run = (targets: number[]): void => {
     f.index++; f.stage = "start"; f.prevRan = true; delete f.target; // move on first: the effect may set a pending choice or push a frame
-    if (targetUid !== undefined) f.last = targetUid;
-    getEffect(step.effectId)(state, { player: f.player, sourceUid: f.sourceUid, targetUid, params: step.params ?? {} });
+    if (targets.length > 0) f.last = targets;
+    runEffect(state, step, { player: f.player, sourceUid: f.sourceUid, targets });
   };
-  if (step.target === "previous") { // same target as the last targeted step
-    if (f.last === undefined || !findCard(state, f.last)) return skip();
-    return run(f.last);
+  if (step.target === "previous") { // same target(s) as the last targeted step
+    const live = (f.last ?? []).filter((u) => findCard(state, u));
+    if (live.length === 0) return skip();
+    return run(live);
   }
   const filter = typeof step.target === "object" ? step.target : undefined;
   const options = filter ? validTargets(state, f.player, filter, f.sourceUid) : [];
@@ -149,7 +150,7 @@ function runStep(state: GameState, f: EffectFrame): void {
       return;
     }
   }
-  run(f.target);
+  run(f.target === undefined ? [] : [f.target]);
 }
 
 const sameAbility = (a: BagEntry, b: BagEntry): boolean => a.defId === b.defId && a.name === b.name;

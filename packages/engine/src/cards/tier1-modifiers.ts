@@ -1,13 +1,13 @@
 import { registerCard } from "../registry";
 import type { AbilityDef } from "../types";
-import { character } from "./helpers";
+import { addMod, character } from "./helpers";
 
 const fanTheFlames: AbilityDef = {
   name: "FAN THE FLAMES",
   trigger: { kind: "OnPlay" },
   steps: [
     { effectId: "ready", target: { side: "any" } },
-    { effectId: "modFlag", target: "previous", params: { flag: "cantQuest", until: "endOfTurn" } },
+    addMod({ kind: "flag", flag: "cantQuest" }, "endOfTurn", "previous"),
   ],
 };
 

@@ -1,4 +1,4 @@
-import type { AbilityDef, CardDefinition, InkColor, Keyword } from "../types";
+import type { AbilityDef, CardDefinition, Duration, EffectStep, InkColor, Keyword, Mod, TargetSpec } from "../types";
 
 export const slug = (s: string): string =>
   s.toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -24,3 +24,7 @@ export function character(spec: CharacterSpec): CardDefinition {
     keywords: spec.keywords ?? [], abilities: spec.abilities ?? [],
   };
 }
+
+/** Step: apply a timed modifier to the chosen card(s). */
+export const addMod = (mod: Mod, until: Duration, target?: TargetSpec, extra: { ifPrevious?: boolean } = {}): EffectStep =>
+  ({ effectId: "addMod", params: { mod, until }, ...(target ? { target } : {}), ...extra });

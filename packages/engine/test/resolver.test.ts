@@ -2,7 +2,14 @@ import { beforeEach, describe, expect, test } from "vitest";
 import {
   DecisionLogger, advance, createGame, legalActions, pushFrame, reduce, registerCard, registerEffect, stepLogged,
 } from "../src/index";
-import type { AbilityDef, BagEntry, CardDefinition, CardInstance, DecisionRecord, GameState } from "../src/index";
+import type { AbilityDef, BagEntry, CardDefinition, CardInstance, DecisionRecord, EffectStep, GameState } from "../src/index";
+
+declare module "../src/types" {
+  interface EffectParamsMap {
+    "t-mark": { v: string };
+    "t-discards": undefined; "t-nest": undefined; "t-late": undefined; "t-spawn": undefined; "t-loop": undefined;
+  }
+}
 
 const marks: string[] = [];
 registerEffect("t-mark", (_s, c) => { marks.push(String(c.params.v)); });
@@ -13,7 +20,7 @@ registerEffect("t-late", (s, c) => { // a trigger that fires while an effect is 
   s.bag.push({ id: s.nextUid++, player: c.player, sourceUid: c.sourceUid, defId: "r-vanilla", name: "Late", steps: [{ effectId: "t-mark", params: { v: "late" } }] });
 });
 registerEffect("t-spawn", (s, c) => { // the resolving player's trigger and the opponent's trigger
-  const step = (v: string) => [{ effectId: "t-mark", params: { v } }];
+  const step = (v: string): EffectStep[] => [{ effectId: "t-mark", params: { v } }];
   const mk = (player: 0 | 1, name: string): BagEntry => ({ id: s.nextUid++, player, sourceUid: c.sourceUid, defId: "r-vanilla", name, steps: step(name) });
   s.bag.push(mk(c.player, "s"), mk(c.player === 0 ? 1 : 0, "o"));
   marks.push("x");
@@ -29,7 +36,7 @@ const base: Omit<CardDefinition, "id" | "name" | "fullName"> = {
 const reg = (id: string, over: Partial<CardDefinition> = {}) =>
   registerCard({ ...base, id, name: id, fullName: id, ...over });
 const onPlay = (name: string, ...steps: AbilityDef["steps"]): AbilityDef => ({ name, trigger: { kind: "OnPlay" }, steps });
-const mark = (v: string) => ({ effectId: "t-mark", params: { v } });
+const mark = (v: string): EffectStep => ({ effectId: "t-mark", params: { v } });
 
 reg("r-vanilla");
 reg("r-one", { abilities: [onPlay("One", mark("one"))] });
@@ -96,7 +103,7 @@ describe("bag (Comprehensive Rules 7.7)", () => {
   });
   test("new triggers by the resolving player can go next; the opponent's wait their turn (rule example B)", () => {
     let s = game();
-    const spawn = { id: s.nextUid++, player: 0 as const, sourceUid: 0, defId: "r-vanilla", name: "X", steps: [{ effectId: "t-spawn" }] };
+    const spawn: BagEntry = { id: s.nextUid++, player: 0, sourceUid: 0, defId: "r-vanilla", name: "X", steps: [{ effectId: "t-spawn" }] };
     s.bag.push(spawn, entry(s, 0, "Y", "y"));
     advance(s); // X vs Y: a real choice
     s = reduce(s, { type: "ORDER_BAG", entry: spawn.id });

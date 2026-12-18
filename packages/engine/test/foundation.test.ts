@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   addModifier, createGame, dealDamage, moveCard, advance, reduce, registerCard, tier1ReadyCards,
 } from "../src/index";
-import type { CardDefinition, CardInstance, GameState } from "../src/index";
+import type { CardDefinition, EffectStep, CardInstance, GameState } from "../src/index";
 
 const vanilla = tier1ReadyCards[0]!.id;
 const deck = Array.from({ length: 60 }, () => vanilla);
@@ -59,4 +59,13 @@ describe("foundation: zones, damage, game-state check", () => {
     s = reduce(s, { type: "PASS_TURN" }); // player 0's Set step
     expect(s.players[0].lore).toBe(3);
   });
+});
+
+test("effect step params are checked at compile time", () => {
+  const ok: EffectStep = { effectId: "draw", params: { n: 1 } };
+  // @ts-expect-error a typo in a param name is a type error
+  const typo: EffectStep = { effectId: "draw", params: { count: 1 } };
+  // @ts-expect-error unknown effect id
+  const unknown: EffectStep = { effectId: "drwa", params: { n: 1 } };
+  expect([ok, typo, unknown]).toHaveLength(3);
 });

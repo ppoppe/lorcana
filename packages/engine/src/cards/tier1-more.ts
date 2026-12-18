@@ -1,10 +1,10 @@
 import { registerCard } from "../registry";
 import type { AbilityDef, Condition, EffectStep } from "../types";
-import { character } from "./helpers";
+import { addMod, character } from "./helpers";
 
 const playedAnother: Condition = { kind: "eventThisTurn", event: "played", who: "self", cardType: "Character", excludeSource: true };
 const playedAny: Condition = { kind: "eventThisTurn", event: "played", who: "self", cardType: "Character" };
-const cantQuest: EffectStep = { effectId: "modFlag", target: "previous", ifPrevious: true, params: { flag: "cantQuest", until: "endOfTurn" } };
+const cantQuest: EffectStep = addMod({ kind: "flag", flag: "cantQuest" }, "endOfTurn", "previous", { ifPrevious: true });
 const ability = (name: string, trigger: AbilityDef["trigger"], ...steps: EffectStep[]): AbilityDef => ({ name, trigger, steps });
 const healSteps: EffectStep[] = [{ effectId: "heal", params: { n: 1 }, optional: true, target: { side: "any", types: ["Character", "Location"] } }];
 
@@ -15,7 +15,7 @@ export const tier1MoreCards = [
   character({ fullName: "Daisy Duck - Trendy Traveler", ink: "Ruby", cost: 3, inkable: true, classifications: ["Dreamborn", "Ally"], stats: [3, 3, 1],
     abilities: [ability("BREAK IS OVER", { kind: "OnQuest" }, { effectId: "ready", optional: true, target: { side: "any", other: true }, condition: playedAny }, cantQuest)] }),
   character({ fullName: "Pluto - Vigilant Traveler", ink: "Amber", cost: 2, inkable: true, classifications: ["Dreamborn", "Ally"], stats: [1, 4, 1],
-    abilities: [ability("BEWARE OF DOG", { kind: "OnQuest" }, { effectId: "modStat", params: { stat: "strength", amount: -1, until: "nextTurn" }, target: { side: "opposing" }, condition: playedAnother })] }),
+    abilities: [ability("BEWARE OF DOG", { kind: "OnQuest" }, { ...addMod({ kind: "stat", stat: "strength", amount: -1 }, "nextTurn", { side: "opposing" }), condition: playedAnother })] }),
   character({ fullName: "Donald Duck - Distracted Traveler", ink: "Emerald", cost: 5, inkable: true, classifications: ["Dreamborn", "Ally"], stats: [3, 6, 2],
     abilities: [ability("BURNING CURIOSITY", { kind: "OnQuest" }, { effectId: "discard", target: { side: "opposing", zone: "hand", chooser: "owner" }, condition: playedAnother })] }),
   character({ fullName: "Mirage - Super Recruiter", ink: "Amethyst", cost: 4, inkable: true, classifications: ["Storyborn", "Ally"], stats: [3, 3, 1],
@@ -23,7 +23,7 @@ export const tier1MoreCards = [
   character({ fullName: "Chip - Team Player", ink: "Amber", cost: 6, inkable: true, classifications: ["Dreamborn", "Hero"], stats: [2, 7, 2],
     abilities: [ability("RANGER RESOURCEFULNESS", { kind: "OnPlay" }, { effectId: "draw", params: { n: 1 }, optional: true, condition: { kind: "inPlay", who: "own", minWillpower: 4, excludeSource: true } })] }),
   character({ fullName: "Sneezy - Startlingly Loud", ink: "Amethyst", cost: 3, inkable: true, classifications: ["Storyborn", "Ally", "Seven Dwarfs"], stats: [3, 4, 1],
-    abilities: [ability("GESUNDHEIT", { kind: "OnPlay" }, { effectId: "modStat", params: { stat: "lore", amount: 1 }, target: { side: "any" } })] }),
+    abilities: [ability("GESUNDHEIT", { kind: "OnPlay" }, addMod({ kind: "stat", stat: "lore", amount: 1 }, "endOfTurn", { side: "any" }))] }),
   character({ fullName: "Will o' the Wisp - Forest Spirit", ink: "Amethyst", cost: 1, inkable: true, classifications: ["Storyborn"], stats: [0, 3, 1],
     abilities: [ability("COME ON OUT", { kind: "OnBanished", inChallenge: true }, { effectId: "returnToHand", optional: true })] }),
   character({ fullName: "Bullseye - Loyal Horse", ink: "Amber", cost: 3, inkable: true, classifications: ["Storyborn", "Ally", "Toy"], stats: [4, 3, 1],

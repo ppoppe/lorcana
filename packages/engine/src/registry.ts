@@ -1,4 +1,4 @@
-import type { CardDefinition, GameState } from "./types";
+import type { CardDefinition, EffectParamsMap, EffectStep, GameState } from "./types";
 
 /** Central registry: the Deck Builder lists everything registered here. */
 export const implementedCards: Record<string, CardDefinition> = {};
@@ -13,22 +13,25 @@ export function getCard(id: string): CardDefinition {
   return def;
 }
 
-export interface EffectCtx {
-  player: 0 | 1;
+export interface EffectCtx<K extends keyof EffectParamsMap = keyof EffectParamsMap> {
+  player: 0 | 1; // controller
   sourceUid: number;
-  targetUid?: number;
-  params: Record<string, number | string | boolean>;
+  targets: number[]; // chosen cards (empty when the step has no target)
+  params: EffectParamsMap[K];
 }
-export type EffectFn = (state: GameState, ctx: EffectCtx) => void;
+type StoredEffect = (state: GameState, ctx: EffectCtx) => void;
 
-const effects: Record<string, EffectFn> = {};
+const effects: Record<string, StoredEffect> = {};
 
-export function registerEffect(id: string, fn: EffectFn): void {
-  effects[id] = fn;
+export function registerEffect<K extends keyof EffectParamsMap>(
+  id: K, fn: (state: GameState, ctx: EffectCtx<K>) => void,
+): void {
+  effects[id] = fn as unknown as StoredEffect; // params are keyed by id, so the pairing is checked at registration
 }
 
-export function getEffect(id: string): EffectFn {
-  const fn = effects[id];
-  if (!fn) throw new Error(`Unknown effect id: ${id}`);
-  return fn;
+/** Run a step's effect. The only place the step's params meet the handler untyped. */
+export function runEffect(state: GameState, step: EffectStep, ctx: Omit<EffectCtx, "params">): void {
+  const fn = effects[step.effectId];
+  if (!fn) throw new Error(`Unknown effect id: ${step.effectId}`);
+  fn(state, { ...ctx, params: step.params } as EffectCtx);
 }

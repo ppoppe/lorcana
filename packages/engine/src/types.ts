@@ -97,17 +97,34 @@ export type Condition =
     excludeSource?: boolean;
   };
 
-export type EffectParams = Record<string, number | string | boolean>;
+/** How long a timed modifier lasts: "nextTurn" = until the start of the controller's next turn. */
+export type Duration = "endOfTurn" | "nextTurn";
 
-/** One step of an ability. Effect ids are registry keys so card data stays JSON-serializable. */
-export interface EffectStep {
-  effectId: string;
-  params?: EffectParams;
+/** Effect id -> its params (`undefined` = none). An interface so extensions can add effects. */
+export interface EffectParamsMap {
+  draw: { n: number };
+  gainLore: { n: number };
+  damage: { n: number };
+  heal: { n: number };
+  banish: undefined;
+  ready: undefined;
+  discard: undefined; // the chosen card in a hand
+  returnToHand: undefined; // the source card, from the discard
+  supportBoost: undefined;
+  lookTopPick: { n: number; classification?: string; orLocationNamed?: string };
+  addMod: { mod: Mod; until: Duration };
+}
+
+interface StepBase {
   target?: TargetSpec; // chosen when the step resolves; Ward blocks opposing choices
   ifPrevious?: boolean; // "if you do": only runs when the previous step actually ran (not skipped or declined)
   optional?: boolean; // "you may": the player is asked to confirm first
   condition?: Condition; // if false when the step resolves, the step does nothing
 }
+type StepFor<K extends keyof EffectParamsMap> = StepBase & { effectId: K } &
+  (undefined extends EffectParamsMap[K] ? { params?: undefined } : { params: EffectParamsMap[K] });
+/** One step of an ability. Card data stays JSON-serializable: effects are referenced by id. */
+export type EffectStep = { [K in keyof EffectParamsMap]: StepFor<K> }[keyof EffectParamsMap];
 
 export interface AbilityDef {
   name: string;
@@ -136,7 +153,7 @@ export interface EffectFrame {
   stage: "start" | "confirmed" | "targeted";
   prevRan: boolean; // did the previous step run (for "if you do")
   target?: number;
-  last?: number; // last target chosen in this frame, for target "previous"
+  last?: number[]; // targets of the last step that chose any, for target "previous"
   discardCard?: CardInstance; // an action/song goes to the discard once it has finished resolving
 }
 
