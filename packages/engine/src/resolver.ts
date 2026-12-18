@@ -70,7 +70,7 @@ export function emit(state: GameState, ev: GameEvent, subject: CardInstance): vo
   for (const o of [state.active, other(state.active)]) {
     for (const card of state.players[o].play) candidates.push({ owner: o, card });
   }
-  if (ev.kind === "banished") candidates.push({ owner: ev.player, card: subject });
+  if (ev.kind === "banished" || ev.kind === "left") candidates.push({ owner: ev.player, card: subject });
   for (const { owner, card } of candidates) {
     const add = (name: string, steps: EffectStep[]): void => {
       state.bag.push({ id: state.nextUid++, player: owner, sourceUid: card.uid, defId: card.defId, name, steps, eventUid: ev.uid });

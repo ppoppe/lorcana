@@ -41,6 +41,7 @@ export interface EventFilter {
   inChallenge?: boolean; // banishes: only those caused by challenge damage
   maxPaid?: number; // played: only when the ink actually paid was at most this (songs sung pay nothing and don't count)
   turn?: "own" | "opposing"; // only during the controller's own turn / an opponent's turn
+  banisher?: CardFilter; // banishes in a challenge: the card that dealt the banishing damage ("whenever this character banishes another character")
 }
 
 export type AbilityTrigger =
@@ -65,7 +66,7 @@ export type FlagName = "cantQuest" | "cantChallenge" | "mustQuest";
 
 /** A change to a card: stats, a granted keyword, or a restriction. Used by timed modifiers and static abilities. */
 export type Mod =
-  | { kind: "stat"; stat: StatName; amount: number }
+  | { kind: "stat"; stat: StatName; amount: number; per?: "damage" | "opposingHand" } // `per`: amount for each damage on the card / each card in its opponent's hand
   | { kind: "keyword"; keyword: Keyword }
   | { kind: "flag"; flag: FlagName }
   | { kind: "actionCost"; action: "quest" | "challenge"; ink: number } // pay extra ink each time
@@ -93,7 +94,7 @@ export interface StaticEffect {
 
 /** Something that happened. Triggers watch events; conditions read this turn's log of them. */
 export interface GameEvent {
-  kind: "played" | "quested" | "challenged" | "banished";
+  kind: "played" | "quested" | "challenged" | "banished" | "left" | "damaged" | "healed" | "discarded";
   player: 0 | 1; // controller of the subject
   uid: number; // the card that was played / quested / challenged / banished
   defId: string;
@@ -101,6 +102,7 @@ export interface GameEvent {
   target?: number; // challenged: the defender's uid
   inChallenge?: boolean; // banished: by challenge damage
   paid?: number; // played: ink paid (absent when sung)
+  by?: { uid: number; player: 0 | 1; defId: string }; // banished in a challenge: the opposing challenger
 }
 
 /** An "if" on a step, checked when the step resolves. */
@@ -108,7 +110,11 @@ export type Condition =
   | { kind: "eventThisTurn"; event: EventFilter }
   | { kind: "exists"; filter: CardFilter; min?: number; exactly?: number } // matching cards in play (characters unless `types` says otherwise); default: at least 1
   | { kind: "milled"; types: CardType[] } // the card put into the discard by this ability's "mill" step was one of these
-  | { kind: "sourceExerted" }; // the ability's own card is exerted (it entered exerted)
+  | { kind: "sourceExerted" }
+  | { kind: "not"; of: Condition }
+  | { kind: "handSize"; side: "own" | "opposing"; min?: number; max?: number } // cards in that player's hand
+  | { kind: "sourceStat"; stat: StatName; min: number } // the ability's own card has at least this much (printed + timed modifiers)
+  | { kind: "turn"; whose: "own" | "opposing" }; // it is the controller's / an opponent's turn // the ability's own card is exerted (it entered exerted)
 
 /** How long a timed modifier lasts: "nextTurn" = until the start of the controller's next turn. */
 /** "theirNextTurn" = until the end of the next turn of the chosen card's owner. */
@@ -133,6 +139,7 @@ export interface EffectParamsMap {
   discardToDeck: undefined; // the chosen card in your discard goes on top of your deck
   discountNext: { ink: number; types: CardType[] }; // the next card of these types you play this turn costs less
   /** Return the chosen card to its owner's hand; optionally someone draws (`who`), only if the card had `ifClass`. */
+  returnFromDiscard: undefined; // the chosen card in your discard goes to your hand
   bounce: { draw?: { n: number; who: "owner" | "controller"; ifClass?: string } };
 }
 

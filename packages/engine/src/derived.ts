@@ -53,7 +53,12 @@ function stat(state: GameState, card: CardInstance, which: StatName, statics = t
   const def = getCard(card.defId);
   const printed = which === "strength" ? def.strength : which === "willpower" ? def.willpower : which === "lore" ? def.lore : def.cost;
   let v = printed ?? 0;
-  for (const m of modsFor(state, card, statics)) if (m.kind === "stat" && m.stat === which) v += m.amount;
+  for (const m of modsFor(state, card, statics)) {
+    if (m.kind !== "stat" || m.stat !== which) continue;
+    if (!m.per) { v += m.amount; continue; }
+    const here = findCard(state, card.uid);
+    v += m.amount * (m.per === "damage" ? card.damage : here ? state.players[other(here.p)].hand.length : 0);
+  }
   return Math.max(0, v);
 }
 
@@ -141,6 +146,12 @@ export function eventMatches(state: GameState, f: EventFilter, ev: GameEvent, co
   if (f.turn === "own" && state.active !== controller) return false;
   if (f.turn === "opposing" && state.active === controller) return false;
   const who = { controller, sourceUid };
+  if (f.banisher) {
+    const b = ev.by;
+    if (!b) return false;
+    const rec = findCard(state, b.uid)?.card ?? { uid: b.uid, defId: b.defId, exerted: false, damage: 0, dry: true, atLocation: null };
+    if (!matchesCard(state, f.banisher, rec, b.player, who)) return false;
+  }
   // An action that has been played is in no zone, so fall back to what the event recorded.
   const card = findCard(state, ev.uid)?.card ?? { uid: ev.uid, defId: ev.defId, exerted: false, damage: 0, dry: true, atLocation: null };
   if (!matchesCard(state, f.subject, card, ev.player, who)) return false;
@@ -166,6 +177,18 @@ export function conditionHolds(state: GameState, c: Condition, player: 0 | 1, so
       }
       return c.exactly !== undefined ? n === c.exactly : n >= (c.min ?? 1);
     }
+    case "not":
+      return !conditionHolds(state, c.of, player, sourceUid);
+    case "handSize": {
+      const n = state.players[c.side === "own" ? player : other(player)].hand.length;
+      return n >= (c.min ?? 0) && n <= (c.max ?? Infinity);
+    }
+    case "sourceStat": {
+      const src = findCard(state, sourceUid)?.card;
+      return !!src && stat(state, src, c.stat, false) >= c.min;
+    }
+    case "turn":
+      return (c.whose === "own") === (state.active === player);
     case "milled": {
       const m = state.frames[state.frames.length - 1]?.milled;
       return m !== undefined && c.types.includes(m);

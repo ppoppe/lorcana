@@ -103,7 +103,7 @@ describe("events and the turn log", () => {
     expect(s.pending?.kind).toBe("order"); // two different abilities of player 0 are waiting
     while (s.pending?.kind === "order") s = reduce(s, { type: "ORDER_BAG", entry: s.pending.options[0] as number });
     expect(marks.sort()).toEqual(["friendDied", "iChallenged", "selfBanished"].sort());
-    expect(s.turnLog.map((e) => e.kind)).toEqual(["challenged", "banished"]);
+    expect(s.turnLog.map((e) => e.kind).filter((k) => k === "challenged" || k === "banished")).toEqual(["challenged", "banished"]);
   });
 
   test("action cards are logged as played without firing their own self trigger twice", () => {

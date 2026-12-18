@@ -284,29 +284,37 @@ export function moveCard(
   const fresh: CardInstance = { ...bare, exerted: false, damage: 0, dry: true, atLocation: null };
   if (to === "deck" && position === "top") pl.deck.unshift(fresh);
   else pl[to].push(fresh);
+  if (f.zone === "play") emit(state, { kind: "left", player: f.p, uid, defId: f.card.defId, cardType: getCard(f.card.defId).type }, f.card);
   return fresh;
 }
 
 /** Banish: play -> discard, then tell watchers. */
-export function banishCard(state: GameState, p: 0 | 1, c: CardInstance, inChallenge = false): void {
+export function banishCard(state: GameState, p: 0 | 1, c: CardInstance, inChallenge = false, by?: CardInstance): void {
   moveCard(state, c.uid, "discard");
-  emit(state, { kind: "banished", player: p, uid: c.uid, defId: c.defId, cardType: getCard(c.defId).type, inChallenge }, c);
+  const ev: GameEvent = { kind: "banished", player: p, uid: c.uid, defId: c.defId, cardType: getCard(c.defId).type, inChallenge };
+  if (by) ev.by = { uid: by.uid, player: other(p), defId: by.defId };
+  emit(state, ev, c);
 }
 
 /** All damage goes through here: Resist reduces it. */
 export function dealDamage(state: GameState, card: CardInstance, n: number): void {
   const resist = getKeyword(state, card, "Resist")?.value ?? 0;
-  card.damage += Math.max(0, n - resist);
+  const dealt = Math.max(0, n - resist);
+  card.damage += dealt;
+  if (dealt > 0) {
+    const f = findCard(state, card.uid);
+    if (f?.zone === "play") emit(state, { kind: "damaged", player: f.p, uid: card.uid, defId: card.defId, cardType: getCard(card.defId).type }, card);
+  }
 }
 
 /** Game-state check (Comprehensive Rules 1.9): banish anything with damage >= willpower. */
-export function checkGameState(state: GameState, inChallenge = false): void {
+export function checkGameState(state: GameState, inChallenge = false, pair?: [CardInstance, CardInstance]): void {
   for (const p of [state.active, other(state.active)]) {
     const dead = state.players[p].play.filter((c) => {
       const t = getCard(c.defId).type;
       return (t === "Character" || t === "Location") && c.damage >= willpower(state, c);
     });
-    for (const c of dead) banishCard(state, p, c, inChallenge);
+    for (const c of dead) banishCard(state, p, c, inChallenge, pair?.find((x) => x.uid !== c.uid));
   }
 }
 
@@ -398,7 +406,7 @@ function apply(state: GameState, action: Action): void {
       emit(state, { kind: "challenged", player: p, uid: a.uid, defId: a.defId, cardType: "Character", target: d.uid }, a);
       dealDamage(state, d, toDefender);
       dealDamage(state, a, toAttacker);
-      checkGameState(state, true);
+      checkGameState(state, true, [a, d]);
       return;
     }
     case "MOVE_TO_LOCATION": {

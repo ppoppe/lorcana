@@ -1,3 +1,4 @@
+import { emit } from "./resolver";
 import { banishCard, dealDamage, draw, gainLore, moveCard } from "./game";
 import { getCard, registerEffect } from "./registry";
 import { addModifier, matchesCard, strength } from "./derived";
@@ -11,7 +12,13 @@ registerEffect("damage", (s, c) => {
   for (const uid of c.targets) { const t = locate(s, uid); if (t) dealDamage(s, t.card, c.params.n); }
 });
 registerEffect("heal", (s, c) => {
-  for (const uid of c.targets) { const t = locate(s, uid); if (t) t.card.damage = Math.max(0, t.card.damage - c.params.n); }
+  for (const uid of c.targets) {
+    const t = locate(s, uid);
+    if (!t) continue;
+    const had = t.card.damage;
+    t.card.damage = Math.max(0, had - c.params.n);
+    if (had > t.card.damage) emit(s, { kind: "healed", player: t.p, uid, defId: t.card.defId, cardType: getCard(t.card.defId).type }, t.card);
+  }
 });
 registerEffect("banish", (s, c) => {
   for (const uid of c.targets) { const t = locate(s, uid); if (t) banishCard(s, t.p, t.card); }
@@ -20,7 +27,15 @@ registerEffect("ready", (s, c) => {
   for (const uid of c.targets) { const t = locate(s, uid); if (t) t.card.exerted = false; }
 });
 registerEffect("discard", (s, c) => {
-  for (const uid of c.targets) if (findCard(s, uid)?.zone === "hand") moveCard(s, uid, "discard");
+  for (const uid of c.targets) {
+    const f = findCard(s, uid);
+    if (f?.zone !== "hand") continue;
+    moveCard(s, uid, "discard");
+    emit(s, { kind: "discarded", player: f.p, uid, defId: f.card.defId, cardType: getCard(f.card.defId).type }, f.card);
+  }
+});
+registerEffect("returnFromDiscard", (s, c) => {
+  for (const uid of c.targets) if (findCard(s, uid)?.zone === "discard") moveCard(s, uid, "hand");
 });
 /** Return the source card from the discard to its owner's hand ("return this card to your hand"). */
 registerEffect("returnToHand", (s, c) => {

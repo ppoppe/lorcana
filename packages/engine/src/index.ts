@@ -19,3 +19,4 @@ export * from "./strategy";
 export * from "./cards/set-floodborn";
 export * from "./cards/set-archazia";
 export * from "./cards/set-expansion-1";
+export * from "./cards/set-expansion-2";
