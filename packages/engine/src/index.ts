@@ -16,3 +16,5 @@ export * from "./cards/tier1-modifiers";
 export * from "./cards/tier1-more";
 export * from "./cards/tier2";
 export * from "./strategy";
+export * from "./cards/set-floodborn";
+export * from "./cards/set-archazia";
