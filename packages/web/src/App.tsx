@@ -6,6 +6,10 @@ import { HostLink, RemoteGame } from "./online";
 import type { Msg, Transport } from "./online";
 import { hostRoom, joinRoom } from "./peer";
 import type { RoomHandle } from "./peer";
+import { DeckBuilder } from "./DeckBuilder";
+import { DeckList } from "./DeckList";
+import type { SavedDeck } from "./decks";
+import { validateDeck } from "../../engine/src/index";
 import { Curtain, GameOver, Lobby, Mulligan, SetupScreen } from "./Screens";
 import type { OnlineChoice } from "./Screens";
 
@@ -69,7 +73,7 @@ function Play({ game, seat: onlineSeat, lost, code, onMenu, onRematch, onRejoin 
   );
 }
 
-type Screen = { k: "setup" } | { k: "lobby"; code?: string; error?: string } | { k: "play" };
+type Screen = { k: "setup" } | { k: "lobby"; code?: string; error?: string } | { k: "play" } | { k: "decks" } | { k: "build"; deck: SavedDeck };
 
 export function App() {
   const [screen, setScreen] = useState<Screen>({ k: "setup" });
@@ -82,7 +86,7 @@ export function App() {
   useEffect(() => game?.subscribe(() => tick((t) => t + 1)), [game]); // re-render when a guest's mirror receives its first state
   const room = useRef<RoomHandle | null>(null);
   const link = useRef<HostLink | null>(null);
-  const joinInfo = useRef<{ code: string; deck: string } | null>(null);
+  const joinInfo = useRef<{ code: string; deck: string; cards: string[] } | null>(null);
 
   const leave = (): void => {
     room.current?.close(); room.current = null;
@@ -111,7 +115,9 @@ export function App() {
             setLost(undefined);
             return;
           }
-          const s: Setup = { mode: "online", deck0: c.deck, deck1: m.deck, bot: "random", first: "random", seed: newSeed() };
+          const bad = validateDeck(m.cards);
+          if (!bad.valid) { tx.send({ t: "error", msg: "That deck isn't legal: " + bad.errors[0] }); return; }
+          const s: Setup = { mode: "online", deck0: c.deck, deck1: m.deck, cards0: c.cards, cards1: m.cards, bot: "random", first: "random", seed: newSeed() };
           current = new Game(s);
           tx.send({ t: "welcome", seat: 1, setup: s });
           link.current = new HostLink(current, tx);
@@ -133,7 +139,7 @@ export function App() {
 
   // ---- joining: this device mirrors the host's game ----
   const join = (c: OnlineChoice & { role: "join" }): void => {
-    joinInfo.current = { code: c.code, deck: c.deck };
+    joinInfo.current = { code: c.code, deck: c.deck, cards: c.cards };
     setLost(undefined);
     setScreen({ k: "lobby" });
     room.current?.close();
@@ -146,16 +152,18 @@ export function App() {
           const rg = new RemoteGame(m.setup, m.seat, tx);
           setSetup(m.setup); setSeat(m.seat); setGame(rg); setScreen({ k: "play" });
         });
-        tx.send({ t: "hello", deck: c.deck });
+        tx.send({ t: "hello", deck: c.deck, cards: c.cards });
       },
     });
   };
 
   const onOnline = (c: OnlineChoice): void => (c.role === "host" ? host(c) : join(c));
 
-  if (screen.k === "setup") return <SetupScreen onStart={start} onOnline={onOnline} />;
+  if (screen.k === "setup") return <SetupScreen onStart={start} onOnline={onOnline} onDecks={() => setScreen({ k: "decks" })} />;
+  if (screen.k === "decks") return <DeckList onEdit={(deck) => setScreen({ k: "build", deck })} onBack={() => setScreen({ k: "setup" })} />;
+  if (screen.k === "build") return <DeckBuilder deck={screen.deck} onClose={() => setScreen({ k: "decks" })} />;
   if (screen.k === "lobby") return <Lobby code={screen.code} error={screen.error} onCancel={leave} />;
-  if (!game || !setup) return <SetupScreen onStart={start} onOnline={onOnline} />;
+  if (!game || !setup) return <SetupScreen onStart={start} onOnline={onOnline} onDecks={() => setScreen({ k: "decks" })} />;
   if (game instanceof RemoteGame && !game.ready) return <Lobby onCancel={leave} />;
   const isGuest = game instanceof RemoteGame;
   return (

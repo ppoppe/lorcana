@@ -1,6 +1,7 @@
 import { DecisionLogger, actingPlayer, chooseAction, createGame, findCard, getCard, legalActions, reduce } from "../../engine/src/index";
 import type { Action, GameState, ScoredAction, Strategy } from "../../engine/src/index";
-import { decks, hintBotId, makeBot } from "./data";
+import { hintBotId, makeBot } from "./data";
+import { findDeck } from "./decks";
 
 export interface Setup {
   mode: "bot" | "pass" | "online"; // online: two devices, one seat each (see online.ts)
@@ -9,6 +10,8 @@ export interface Setup {
   bot: string;
   first: 0 | 1 | "random";
   seed: number;
+  cards0?: string[]; // explicit card lists (online play: the other device's own deck); otherwise looked up by id
+  cards1?: string[];
 }
 
 interface Snapshot { state: GameState; logLen: number; feedLen: number; actor: 0 | 1 }
@@ -76,8 +79,9 @@ export class Game implements GameView {
   private legalCache: { state: GameState; legal: Action[] } | null = null;
 
   constructor(readonly setup: Setup) {
-    const d0 = decks.find((d) => d.id === setup.deck0), d1 = decks.find((d) => d.id === setup.deck1);
-    if (!d0 || !d1) throw new Error("Unknown deck");
+    const c0 = setup.cards0 ?? findDeck(setup.deck0)?.cards, c1 = setup.cards1 ?? findDeck(setup.deck1)?.cards;
+    if (!c0 || !c1) throw new Error("Unknown deck");
+    const d0 = { cards: c0 }, d1 = { cards: c1 };
     const first = setup.first === "random" ? ((setup.seed & 1) as 0 | 1) : setup.first;
     this.state = createGame([d0.cards, d1.cards], setup.seed, first);
     this.botSeat = setup.mode === "bot" ? 1 : null;

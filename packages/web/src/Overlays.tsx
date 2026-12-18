@@ -27,7 +27,7 @@ export function ConfirmModal({ title, text, yes, no, onYes, onNo }: { title: str
 }
 
 /** A card shown large: the real image when there is one (locations turned to read normally), else the CSS card. `w` = width in px for portrait cards. */
-export function BigCard({ defId, inst, state, w = 300, showText = true }: { defId: string; inst?: CardInstance; state: GameState; w?: number; showText?: boolean }) {
+export function BigCard({ defId, inst, state, w = 300, showText = true }: { defId: string; inst?: CardInstance; state?: GameState; w?: number; showText?: boolean }) {
   const [img, setImg] = useState(true);
   const def = getCard(defId);
   if (!img) {

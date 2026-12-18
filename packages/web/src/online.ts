@@ -7,7 +7,7 @@ import type { Action, GameState, ScoredAction } from "../../engine/src/index";
 import type { Game, GameView, Setup } from "./game";
 
 export type Msg =
-  | { t: "hello"; deck: string }
+  | { t: "hello"; deck: string; cards: string[] }
   | { t: "welcome"; seat: 0 | 1; setup: Setup }
   | { t: "act"; action: Action }
   | { t: "undo" }

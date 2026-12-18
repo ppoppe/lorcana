@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { other } from "../../engine/src/index";
-import { bots, decks } from "./data";
+import { bots } from "./data";
+import { playableDecks, loadSaved } from "./decks";
 import { CardView } from "./CardView";
 import type { GameView, Setup } from "./game";
 import { cleanCode } from "./peer";
@@ -11,9 +12,11 @@ const Seg = <T extends string | number>({ value, options, onChange }: { value: T
   <div className="seg">{options.map((o) => <button key={String(o.id)} className={o.id === value ? "on" : ""} onClick={() => onChange(o.id)}>{o.label}</button>)}</div>
 );
 
-export type OnlineChoice = { role: "host"; deck: string } | { role: "join"; deck: string; code: string };
+export type OnlineChoice = { role: "host"; deck: string; cards: string[] } | { role: "join"; deck: string; cards: string[]; code: string };
 
-export function SetupScreen({ onStart, onOnline }: { onStart: (s: Setup) => void; onOnline: (c: OnlineChoice) => void }) {
+export function SetupScreen({ onStart, onOnline, onDecks }: { onStart: (s: Setup) => void; onOnline: (c: OnlineChoice) => void; onDecks: () => void }) {
+  const decks = playableDecks();
+  const hidden = loadSaved().length - decks.filter((d) => d.id.startsWith("custom-")).length; // saved decks that are not legal yet
   const [mode, setMode] = useState<Setup["mode"]>("bot");
   const [role, setRole] = useState<"host" | "join">("host");
   const [code, setCode] = useState("");
@@ -35,7 +38,8 @@ export function SetupScreen({ onStart, onOnline }: { onStart: (s: Setup) => void
           {role === "join" && <><span>Room code</span><input className="codebox" value={code} maxLength={4} placeholder="ABCD" autoCapitalize="characters" autoCorrect="off" onChange={(e) => setCode(cleanCode(e.target.value))} /></>}
         </div>
         <p>{role === "host" ? "You get a 4-letter code. The other device picks Join a room and types it. Both devices need internet to connect; after that, play goes directly between them." : "Ask the host for their 4-letter code."}</p>
-        <button className="bigbtn" disabled={!ready} onClick={() => onOnline(role === "host" ? { role, deck: deck0 } : { role, deck: deck0, code: cleanCode(code) })}>{role === "host" ? "Create room" : "Join"}</button>
+        <button className="bigbtn" disabled={!ready} onClick={() => onOnline({ ...(role === "host" ? { role } : { role, code: cleanCode(code) }), deck: deck0, cards: decks.find((d) => d.id === deck0)?.cards ?? [] } as OnlineChoice)}>{role === "host" ? "Create room" : "Join"}</button>
+        <button className="bigbtn alt" onClick={onDecks}>My decks</button>
       </div>
     );
   }
@@ -52,8 +56,10 @@ export function SetupScreen({ onStart, onOnline }: { onStart: (s: Setup) => void
         <Seg value={String(first)} onChange={(v) => setFirst(v === "random" ? "random" : (Number(v) as 0 | 1))}
           options={[{ id: "random", label: "Random" }, { id: "0", label: mode === "bot" ? "Me" : "Player 1" }, { id: "1", label: mode === "bot" ? "Bot" : "Player 2" }]} />
       </div>
+      {hidden > 0 && <div className="faint">{hidden} saved deck{hidden > 1 ? "s aren't" : " isn't"} legal yet (60+ cards, two inks, 4 copies max), so {hidden > 1 ? "they are" : "it is"} not listed here.</div>}
       <div className="row">
         <button className="bigbtn" onClick={() => onStart({ mode, deck0, deck1, bot, first, seed: Math.floor(Math.random() * 2 ** 31) })}>Start</button>
+        <button className="bigbtn alt" onClick={onDecks}>My decks</button>
       </div>
     </div>
   );
