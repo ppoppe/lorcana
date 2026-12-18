@@ -23,19 +23,25 @@ export function cardName(state: GameState, uid: number): string {
   return f ? getCard(f.card.defId).fullName : "a card";
 }
 
+/** Card name only if the card is in a public zone (in play or discard); hidden cards are just "a card". */
+function publicName(state: GameState, uid: number): string {
+  const f = findCard(state, uid);
+  return f && (f.zone === "play" || f.zone === "discard") ? cardName(state, uid) : "a card";
+}
+
 /** Plain-English description of an action taken in `state` (before it was applied). */
 export function describeAction(state: GameState, a: Action): string {
   const n = (uid: number): string => cardName(state, uid);
   switch (a.type) {
     case "MULLIGAN": return a.uids.length ? `replaced ${a.uids.length} card${a.uids.length > 1 ? "s" : ""}` : "kept their hand";
-    case "INK_CARD": return `added ${n(a.uid)} to the inkwell`;
+    case "INK_CARD": return "added a card to the inkwell";
     case "PLAY_CARD": return a.alt ? `played ${n(a.uid)} free` : a.shiftOnto !== undefined ? `shifted ${n(a.uid)} onto ${n(a.shiftOnto)}` : `played ${n(a.uid)}${a.exerted ? " exerted" : ""}`;
     case "QUEST": return `quested with ${n(a.uid)}`;
     case "CHALLENGE": return `challenged ${n(a.defender)} with ${n(a.attacker)}`;
     case "SING_SONG": return `sang ${n(a.songUid)} with ${n(a.singerUid)}`;
     case "MOVE_TO_LOCATION": return `moved ${n(a.uid)} to ${n(a.locationUid)}`;
     case "USE_ABILITY": return `used ${n(a.uid)}'s ability`;
-    case "RESOLVE_CHOICE": return a.uid === undefined ? "chose nothing" : `chose ${n(a.uid)}`;
+    case "RESOLVE_CHOICE": return a.uid === undefined ? "chose nothing" : `chose ${publicName(state, a.uid)}`;
     case "CONFIRM": return a.accept ? "said yes" : "said no";
     case "ORDER_BAG": return "ordered a trigger";
     case "PASS_TURN": return "passed the turn";

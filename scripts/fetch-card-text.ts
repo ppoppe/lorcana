@@ -14,7 +14,7 @@ const FILE = new URL("cardtext.json", OUT);
 const SETS_FILE = new URL("cardsets.json", OUT);
 mkdirSync(OUT, { recursive: true });
 try {
-  const res = await fetch("https://lorcanajson.org/files/current/en/allCards.json");
+  const res = await fetch("https://lorcanajson.org/files/current/en/allCards.json", { signal: AbortSignal.timeout(20000) });
   if (!res.ok) throw new Error(`LorcanaJSON: HTTP ${res.status}`);
   const data = (await res.json()) as { sets: Record<string, { name: string; type?: string }>; cards: (LjCard & { setCode: string | number })[] };
   const all = data.cards;
@@ -41,9 +41,11 @@ try {
     if (lines.length) text[id] = lines;
   }
   writeFileSync(FILE, JSON.stringify(text));
-  console.log(`rules text for ${Object.keys(text).length} cards`);
+  const missing = Object.keys(implementedCards).filter((id) => !text[id]).length;
+  console.log(`rules text for ${Object.keys(text).length} cards (${missing} without)`);
 } catch (e) {
   if (!existsSync(FILE)) writeFileSync(FILE, "{}");
   if (!existsSync(SETS_FILE)) writeFileSync(SETS_FILE, "{}");
   console.warn(`card text not updated (${(e as Error).message}); continuing without it`);
+  if (process.env.CI) process.exit(1); // the hosted build must not silently lose all rules text
 }

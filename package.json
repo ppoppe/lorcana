@@ -8,6 +8,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit && tsc --noEmit -p packages/sim && tsc --noEmit -p scripts",
     "test": "vitest run --reporter=dot",
+    "e2e": "npm run build -w @lorcana/web && node packages/web/e2e/smoke.mjs && node packages/web/e2e/decks.mjs",
     "cards:images": "vite-node scripts/fetch-card-images.ts",
     "cards:text": "vite-node scripts/fetch-card-text.ts",
     "cards:import": "vite-node scripts/import-sets.ts"

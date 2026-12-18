@@ -29,6 +29,10 @@ export function redactFor(state: GameState, seat: 0 | 1): GameState {
   const p = state.pending;
   const showHand = p?.kind === "reveal" && p.player === seat; // "reveal their hand": the viewer may see it, until the choice is answered
   const peek = p?.kind === "pickFromTop" && p.player === seat && p.deckOwner !== undefined ? p.n : 0; // looking at the top of their deck
+  const mine = s.players[seat];
+  const lookOwn = p?.kind === "pickFromTop" && p.player === seat && p.deckOwner === undefined ? p.n : 0; // your own deck is hidden too, except cards you are looking at
+  mine.deck = mine.deck.map((c, i) => (i < lookOwn ? c : { ...c, defId: "" }));
+  s.turnLog = s.turnLog.map((e) => (e.kind === "inked" ? { ...e, defId: "" } : e)); // face-down ink cards
   for (const zone of ["hand", "deck", "inkwell"] as const) {
     them[zone] = them[zone].map((c, i) => (zone === "hand" && showHand) || (zone === "deck" && i < peek) ? c : { ...c, defId: "" });
   }

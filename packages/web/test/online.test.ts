@@ -76,4 +76,15 @@ describe("two-device play", () => {
     expect(again.ready).toBe(true);
     expect(JSON.stringify(again.state)).toBe(JSON.stringify(redactFor(g.state, 1)));
   });
+
+  it("hides the viewer's own deck and face-down ink from the wire", () => {
+    const g = mk(1);
+    const c = g.state.players[0].hand[0]!;
+    g.state.turnLog.push({ kind: "inked", player: 0, uid: c.uid, defId: c.defId, cardType: "Character" });
+    for (const seat of [0, 1] as const) {
+      const r = redactFor(g.state, seat);
+      expect(r.players[seat].deck.every((x) => x.defId === "")).toBe(true);
+      expect(r.turnLog.filter((e) => e.kind === "inked").every((e) => e.defId === "")).toBe(true);
+    }
+  });
 });
