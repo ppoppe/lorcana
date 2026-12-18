@@ -5,6 +5,8 @@
 - Perf: ~90 games/s on 8 threads; `structuredClone` in `reduce` is now the top cost if more speed is needed. Typecheck sim with `npx tsc --noEmit -p packages/sim` (it has Node types; the root config does not).
 - Strategy editing by the user's son is deferred until after Phase 3. Known approximations: Lenny "once per turn" only while exerted; Strange Things = two optional picks; challenge triggers resolve after damage; Reckless not enforced.
 
+- Parked (revisit after some of Phase 3): a `test <bot>` sim command (one strategy vs every other bot on every deck, one table), and dropping the redundant A-vs-B / B-vs-A pairs in `grid` to halve compute.
+
 ---
 
 ## Phase 1: Core Rules Engine & Starter Decks (`packages/engine`)
