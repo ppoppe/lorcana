@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { createGame, legalActions, reduce, registerCard, strength } from "../src/index";
+import { onPlay as playTrigger, createGame, legalActions, reduce, registerCard, strength } from "../src/index";
 import type { CardDefinition, CardInstance, GameState, Keyword } from "../src/index";
 
 const base: Omit<CardDefinition, "id" | "name" | "fullName"> = {
@@ -18,8 +18,8 @@ reg("k-support", { strength: 3 }, [{ kind: "Support" }]);
 reg("k-challenger", { strength: 1 }, [{ kind: "Challenger", value: 2 }]);
 reg("k-singer", { cost: 1 }, [{ kind: "Singer", value: 5 }]);
 reg("k-warded", {}, [{ kind: "Ward" }]);
-reg("k-song", { type: "Song", cost: 4, abilities: [{ name: "Tune", trigger: { kind: "OnPlay" }, steps: [{ effectId: "gainLore", params: { n: 2 } }] }] });
-reg("k-bolt", { type: "Action", cost: 1, abilities: [{ name: "Bolt", trigger: { kind: "OnPlay" }, steps: [{ effectId: "damage", params: { n: 1 }, target: { side: "opposing" } }] }] });
+reg("k-song", { type: "Song", cost: 4, abilities: [{ name: "Tune", trigger: playTrigger(), steps: [{ effectId: "gainLore", params: { n: 2 } }] }] });
+reg("k-bolt", { type: "Action", cost: 1, abilities: [{ name: "Bolt", trigger: playTrigger(), steps: [{ effectId: "damage", params: { n: 1 }, target: { side: "opposing" } }] }] });
 reg("k-item", { type: "Item", cost: 1, abilities: [{ name: "Draw", trigger: { kind: "Activated", exert: true, inkCost: 1 }, steps: [{ effectId: "draw", params: { n: 1 } }] }] });
 reg("k-place", { type: "Location", cost: 1, willpower: 5, moveCost: 1, lore: 1, strength: 0 });
 

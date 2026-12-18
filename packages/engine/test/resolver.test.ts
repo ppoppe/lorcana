@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import {
-  DecisionLogger, advance, createGame, legalActions, pushFrame, reduce, registerCard, registerEffect, stepLogged,
+  DecisionLogger, onPlay as playTrigger, advance, createGame, legalActions, pushFrame, reduce, registerCard, registerEffect, stepLogged,
 } from "../src/index";
 import type { AbilityDef, BagEntry, CardDefinition, CardInstance, DecisionRecord, EffectStep, GameState } from "../src/index";
 
@@ -35,7 +35,7 @@ const base: Omit<CardDefinition, "id" | "name" | "fullName"> = {
 };
 const reg = (id: string, over: Partial<CardDefinition> = {}) =>
   registerCard({ ...base, id, name: id, fullName: id, ...over });
-const onPlay = (name: string, ...steps: AbilityDef["steps"]): AbilityDef => ({ name, trigger: { kind: "OnPlay" }, steps });
+const onPlay = (name: string, ...steps: AbilityDef["steps"]): AbilityDef => ({ name, trigger: playTrigger(), steps });
 const mark = (v: string): EffectStep => ({ effectId: "t-mark", params: { v } });
 
 reg("r-vanilla");

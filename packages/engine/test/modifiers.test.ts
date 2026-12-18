@@ -29,8 +29,8 @@ registerCard({ // synthetic cost-reduction card (Bullseye-style)
   id: "m-cheap", name: "Cheap", fullName: "Cheap", ink: "Amber", type: "Character", cost: 3, inkable: true,
   classifications: [], strength: 1, willpower: 1, lore: 1, keywords: [],
   abilities: [{ name: "Discount", trigger: { kind: "Static" }, steps: [], statics: [{
-    to: { scope: "self" }, mod: { kind: "stat", stat: "cost", amount: -1 },
-    when: { kind: "inPlay", who: "own", names: ["Woody"] },
+    to: { self: true }, mod: { kind: "stat", stat: "cost", amount: -1 },
+    when: { kind: "exists", filter: { side: "own", names: ["Woody"] } },
   }] }],
 });
 

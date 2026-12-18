@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, test } from "vitest";
-import { createGame, reduce, registerCard, registerEffect } from "../src/index";
-import type { AbilityDef, CardDefinition, CardInstance, GameState, Watch } from "../src/index";
+import { createGame, onPlay, playedCharacter, reduce, registerCard, registerEffect } from "../src/index";
+import type { AbilityDef, CardDefinition, CardFilter, CardInstance, EventFilter, GameState } from "../src/index";
+
+type Watch = "ownOther" | "opposing" | "any";
 
 declare module "../src/types" {
   interface EffectParamsMap { "e-mark": { v: string } }
@@ -15,8 +17,12 @@ const base: Omit<CardDefinition, "id" | "name" | "fullName"> = {
 };
 const reg = (id: string, over: Partial<CardDefinition> = {}) =>
   registerCard({ ...base, id, name: id, fullName: id, ...over });
-const watcher = (kind: "OnPlay" | "OnQuest" | "OnChallenge" | "OnBanished", watch: Watch | undefined, v: string): AbilityDef => ({
-  name: v, trigger: watch ? { kind, watch } : { kind }, steps: [{ effectId: "e-mark", params: { v } }],
+const eventOf: Record<"OnPlay" | "OnQuest" | "OnChallenge" | "OnBanished", EventFilter["event"]> =
+  { OnPlay: "played", OnQuest: "quested", OnChallenge: "challenged", OnBanished: "banished" };
+const subjectOf = (w: Watch | undefined): CardFilter =>
+  w === undefined ? { self: true } : w === "ownOther" ? { side: "own", other: true } : w === "opposing" ? { side: "opposing" } : {};
+const watcher = (kind: "OnPlay" | "OnQuest" | "OnChallenge" | "OnBanished", watch: Watch | undefined, v: string, chal = false): AbilityDef => ({
+  name: v, trigger: { kind: "On", event: { event: eventOf[kind], subject: subjectOf(watch), ...(kind === "OnBanished" && chal ? { inChallenge: true } : {}) } }, steps: [{ effectId: "e-mark", params: { v } }],
 });
 
 reg("e-vanilla");
@@ -31,8 +37,8 @@ reg("e-watch-banish", { abilities: [watcher("OnBanished", "ownOther", "friendDie
 reg("e-chal", { strength: 3, abilities: [watcher("OnChallenge", undefined, "iChallenged")] });
 reg("e-act", { type: "Action", cost: 1 });
 reg("e-cond", { abilities: [{
-  name: "Cond", trigger: { kind: "OnPlay" },
-  steps: [{ effectId: "e-mark", params: { v: "cond" }, condition: { kind: "eventThisTurn", event: "played", who: "self", cardType: "Character", excludeSource: true } }],
+  name: "Cond", trigger: onPlay(),
+  steps: [{ effectId: "e-mark", params: { v: "cond" }, condition: playedCharacter(true) }],
 }] });
 
 const deck = Array.from({ length: 60 }, () => "e-vanilla");

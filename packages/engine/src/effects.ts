@@ -1,6 +1,6 @@
 import { banishCard, dealDamage, draw, gainLore, moveCard } from "./game";
 import { getCard, registerEffect } from "./registry";
-import { addModifier, strength } from "./derived";
+import { addModifier, matchesCard, strength } from "./derived";
 import { findCard, locate } from "./util";
 
 /** Built-in effect library. Params are typed per effect id in EffectParamsMap. */
@@ -41,20 +41,16 @@ registerEffect("supportBoost", (s, c) => {
 });
 
 /**
- * Look at the top n cards of your deck; you may take a Toy-style classified character
- * (params.classification) or a location named params.orLocationNamed; rest go to the bottom.
+ * Look at the top n cards of your deck; you may take one matching any of `take`; the rest go to the bottom.
  * With nothing eligible there is no decision, so the cards just rotate to the bottom.
  */
 registerEffect("lookTopPick", (s, c) => {
   const pl = s.players[c.player];
   const n = Math.min(c.params.n, pl.deck.length);
-  const cls = c.params.classification ?? "";
-  const loc = c.params.orLocationNamed ?? "";
-  const options = pl.deck.slice(0, n).filter((card) => {
-    const d = getCard(card.defId);
-    return (d.type === "Character" && cls !== "" && d.classifications.includes(cls)) ||
-      (d.type === "Location" && loc !== "" && d.name === loc);
-  }).map((card) => card.uid);
+  const who = { controller: c.player, sourceUid: c.sourceUid };
+  const options = pl.deck.slice(0, n)
+    .filter((card) => c.params.take.some((f) => matchesCard(s, f, card, c.player, who)))
+    .map((card) => card.uid);
   if (options.length === 0) {
     pl.deck.push(...pl.deck.splice(0, n));
     return;

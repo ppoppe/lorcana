@@ -5,9 +5,21 @@
 import { getCard } from "./registry";
 import { findCard, locate, other } from "./util";
 import type {
-  CardInstance, Condition, Expiry, FlagName, GameState, Keyword, Mod, StatName, StaticEffect,
+  AbilityDef, CardFilter, CardInstance, CardType, Condition, EventFilter, Expiry, FlagName, GameEvent, GameState, Keyword, Mod, StatName,
 } from "./types";
 
+
+const SUPPORT: AbilityDef = {
+  name: "Support",
+  trigger: { kind: "On", event: { event: "quested", subject: { self: true } } },
+  steps: [{ effectId: "supportBoost", optional: true, target: { side: "own", other: true } }],
+};
+
+/** A card's abilities: printed ones plus those its keywords stand for (Support is a quest trigger). */
+export function abilitiesOf(state: GameState, card: CardInstance): AbilityDef[] {
+  const out = getCard(card.defId).abilities;
+  return keywordsOf(state, card, false).some((k) => k.kind === "Support") ? [...out, SUPPORT] : out;
+}
 
 /** `statics: false` skips static abilities (used inside conditions so they cannot recurse). */
 function modsFor(state: GameState, card: CardInstance, statics: boolean): Mod[] {
@@ -15,13 +27,13 @@ function modsFor(state: GameState, card: CardInstance, statics: boolean): Mod[] 
   for (const m of state.modifiers) if (m.uid === card.uid) out.push(m.mod);
   const here = locate(state, card.uid);
   if (!statics || !here) return out;
-  const name = getCard(card.defId).name;
   for (const p of [0, 1] as const) {
     for (const src of state.players[p].play) {
-      for (const ab of getCard(src.defId).abilities) {
+      for (const ab of abilitiesOf(state, src)) {
         if (ab.trigger.kind !== "Static") continue;
         for (const se of ab.statics ?? []) {
-          if (!staticApplies(se, p, src, here.p, card, name)) continue;
+          const subject = { controller: p, sourceUid: src.uid };
+          if (!matchesCard(state, se.to, card, here.p, subject, se.to.self ? undefined : ["Character"])) continue;
           if (se.when && !conditionHolds(state, se.when, p, src.uid)) continue;
           out.push(se.mod);
         }
@@ -29,17 +41,6 @@ function modsFor(state: GameState, card: CardInstance, statics: boolean): Mod[] 
     }
   }
   return out;
-}
-
-function staticApplies(se: StaticEffect, srcOwner: 0 | 1, src: CardInstance, cardOwner: 0 | 1, card: CardInstance, name: string): boolean {
-  const { scope, names } = se.to;
-  if (names && !names.includes(name)) return false;
-  switch (scope) {
-    case "self": return card.uid === src.uid;
-    case "own": return cardOwner === srcOwner;
-    case "opposing": return cardOwner !== srcOwner;
-    case "any": return true;
-  }
 }
 
 function stat(state: GameState, card: CardInstance, which: StatName, statics = true): number {
@@ -61,16 +62,16 @@ export function cost(state: GameState, player: 0 | 1, card: CardInstance): numbe
   for (const ab of getCard(card.defId).abilities) {
     if (ab.trigger.kind !== "Static") continue;
     for (const se of ab.statics ?? []) {
-      if (se.to.scope !== "self" || se.mod.kind !== "stat" || se.mod.stat !== "cost") continue;
+      if (!se.to.self || se.mod.kind !== "stat" || se.mod.stat !== "cost") continue;
       if (!se.when || conditionHolds(state, se.when, player, card.uid)) v += se.mod.amount;
     }
   }
   return Math.max(0, v);
 }
 
-export function keywordsOf(state: GameState, card: CardInstance): Keyword[] {
+export function keywordsOf(state: GameState, card: CardInstance, statics = true): Keyword[] {
   const out = [...getCard(card.defId).keywords];
-  for (const m of modsFor(state, card, true)) if (m.kind === "keyword") out.push(m.keyword);
+  for (const m of modsFor(state, card, statics)) if (m.kind === "keyword") out.push(m.keyword);
   return out;
 }
 
@@ -95,27 +96,57 @@ export function expireModifiers(state: GameState, ending: "endOfTurn" | { startO
       : !(m.expires.until === "startOfTurn" && m.expires.player === ending.startOfTurnOf));
 }
 
+/** Who is asking: the ability's controller and its own card. Sides in filters are relative to this. */
+export interface FilterSubject { controller: 0 | 1; sourceUid: number }
+
+/** Does `card` (owned by `owner`) match the filter? `defaultTypes` applies when the filter names no types. */
+export function matchesCard(
+  state: GameState, f: CardFilter, card: CardInstance, owner: 0 | 1, who: FilterSubject, defaultTypes?: CardType[],
+): boolean {
+  const def = getCard(card.defId);
+  if (f.self && card.uid !== who.sourceUid) return false;
+  if (f.other && card.uid === who.sourceUid) return false;
+  if (f.side === "own" && owner !== who.controller) return false;
+  if (f.side === "opposing" && owner === who.controller) return false;
+  const types = f.types ?? defaultTypes;
+  if (types && !types.includes(def.type)) return false;
+  if (f.names && !f.names.includes(def.name)) return false;
+  if (f.classifications && !f.classifications.some((k) => def.classifications.includes(k))) return false;
+  if (f.damaged && card.damage === 0) return false;
+  if (f.exerted !== undefined && card.exerted !== f.exerted) return false;
+  if (f.minWillpower !== undefined && stat(state, card, "willpower", false) < f.minWillpower) return false;
+  if (f.maxCost !== undefined && stat(state, card, "cost", false) > f.maxCost) return false;
+  if (f.hasKeyword && !keywordsOf(state, card, false).some((k) => k.kind === f.hasKeyword)) return false;
+  return true;
+}
+
+/** Does this event match the pattern, for an ability controlled by `controller` on card `sourceUid`? */
+export function eventMatches(state: GameState, f: EventFilter, ev: GameEvent, controller: 0 | 1, sourceUid: number): boolean {
+  if (ev.kind !== f.event) return false;
+  if (f.inChallenge && !ev.inChallenge) return false;
+  const who = { controller, sourceUid };
+  const subject = findCard(state, ev.uid);
+  if (!subject || !matchesCard(state, f.subject, subject.card, ev.player, who)) return false;
+  if (f.defender) {
+    const d = ev.target === undefined ? undefined : findCard(state, ev.target);
+    if (!d || !matchesCard(state, f.defender, d.card, d.p, who)) return false;
+  }
+  return true;
+}
+
 /** Evaluate an "if" against this turn's log or the board. */
 export function conditionHolds(state: GameState, c: Condition, player: 0 | 1, sourceUid: number): boolean {
-  if (c.kind === "eventThisTurn") {
-    return state.turnLog.some((e) =>
-      e.kind === c.event &&
-      (c.who === "any" || (c.who === "self" ? e.player === player : e.player !== player)) &&
-      (c.cardType === undefined || e.cardType === c.cardType) &&
-      (!c.excludeSource || e.uid !== sourceUid));
+  switch (c.kind) {
+    case "eventThisTurn":
+      return state.turnLog.some((e) => eventMatches(state, c.event, e, player, sourceUid));
+    case "sourceExerted":
+      return !!findCard(state, sourceUid)?.card.exerted;
+    case "exists": {
+      const who = { controller: player, sourceUid };
+      return ([0, 1] as const).some((p) =>
+        state.players[p].play.some((card) => matchesCard(state, c.filter, card, p, who, ["Character"])));
+    }
   }
-  if (c.kind === "sourceExerted") return !!findCard(state, sourceUid)?.card.exerted;
-  const side = c.who === "own" ? player : other(player);
-  return state.players[side].play.some((card) => {
-    const def = getCard(card.defId);
-    if (def.type !== "Character") return false;
-    if (c.excludeSource && card.uid === sourceUid) return false;
-    if (c.names && !c.names.includes(def.name)) return false;
-    if (c.classifications && !c.classifications.some((k) => def.classifications.includes(k))) return false;
-    if (c.damaged && card.damage === 0) return false;
-    if (c.minWillpower !== undefined && stat(state, card, "willpower", false) < c.minWillpower) return false;
-    return true;
-  });
 }
 
 /** Extra ink paid each time this character quests or challenges (e.g. RC's Low Batteries). */

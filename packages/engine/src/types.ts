@@ -13,25 +13,42 @@ export type Keyword =
   | { kind: "Resist"; value: number }
   | { kind: "Shift"; cost: number };
 
-/** Whose event a triggered ability watches, relative to the ability's controller. Default "self". */
-export type Watch = "self" | "ownOther" | "opposing" | "any";
+/**
+ * A predicate on cards, used everywhere a card is described: targets, conditions, statics, event subjects.
+ * Sides are relative to the ability's controller. `types` defaults are set by the caller (targets and
+ * "exists" mean characters; event subjects and `self` statics mean any type).
+ */
+export interface CardFilter {
+  self?: boolean; // the ability's own card
+  side?: "own" | "opposing" | "any"; // default "any"
+  other?: boolean; // "another": not the ability's own card
+  types?: CardType[];
+  names?: string[]; // base name, any of
+  classifications?: string[]; // any of
+  damaged?: boolean;
+  exerted?: boolean;
+  minWillpower?: number; // printed + timed (statics not counted)
+  maxCost?: number;
+  hasKeyword?: Keyword["kind"]; // printed + timed (statics not counted)
+}
+
+/** An event pattern: used by triggers (the current event) and conditions (this turn's log). */
+export interface EventFilter {
+  event: GameEvent["kind"];
+  subject: CardFilter; // the card the event is about (the attacker for challenges)
+  defender?: CardFilter; // challenges: the defender
+  inChallenge?: boolean; // banishes: only those caused by challenge damage
+}
 
 export type AbilityTrigger =
-  | { kind: "OnPlay"; watch?: Watch } // a card was played
-  | { kind: "OnQuest"; watch?: Watch } // a character quested
-  | { kind: "OnChallenge"; watch?: Watch } // a character challenged (the attacker)
-  | { kind: "OnBanished"; watch?: Watch; inChallenge?: boolean } // a card was banished (the subject)
+  | { kind: "On"; event: EventFilter } // a triggered ability: "when / whenever ..."
   | { kind: "StartOfTurn" }
   | { kind: "EndOfTurn" }
   | { kind: "Activated"; exert: boolean; inkCost: number }
   | { kind: "Static" };
 
-/** Which cards a step may choose. Sides are relative to the ability's controller. */
-export interface TargetFilter {
-  side: "own" | "opposing" | "any";
-  other?: boolean; // "another": not the ability's own card
-  damaged?: boolean;
-  types?: CardType[]; // default: characters when in play, any type in hand
+/** Which cards a step may choose. */
+export interface TargetFilter extends CardFilter {
   zone?: "play" | "hand"; // default "play"
   chooser?: "owner"; // the cards' owner chooses (opponent discards), instead of the ability's controller
 }
@@ -59,9 +76,9 @@ export interface Modifier {
   expires: Expiry;
 }
 
-/** A static ability's effect: applies to matching characters while the source is in play (and `when` holds). */
+/** A static ability's effect: applies to matching cards in play while the source is in play (and `when` holds). */
 export interface StaticEffect {
-  to: { scope: "self" | "own" | "opposing" | "any"; names?: string[] };
+  to: CardFilter;
   mod: Mod;
   when?: Condition;
 }
@@ -79,23 +96,9 @@ export interface GameEvent {
 
 /** An "if" on a step, checked when the step resolves. */
 export type Condition =
-  | {
-    kind: "eventThisTurn";
-    event: GameEvent["kind"];
-    who: "self" | "opponent" | "any"; // relative to the ability's controller
-    cardType?: CardType;
-    excludeSource?: boolean; // "another": not the ability's own card
-  }
-  | { kind: "sourceExerted" } // the ability's own card is exerted (it entered exerted)
-  | {
-    kind: "inPlay"; // a matching character is in play (any of names / classifications)
-    who: "own" | "opposing";
-    names?: string[];
-    classifications?: string[];
-    damaged?: boolean;
-    minWillpower?: number;
-    excludeSource?: boolean;
-  };
+  | { kind: "eventThisTurn"; event: EventFilter }
+  | { kind: "exists"; filter: CardFilter } // a matching card is in play (characters unless `types` says otherwise)
+  | { kind: "sourceExerted" }; // the ability's own card is exerted (it entered exerted)
 
 /** How long a timed modifier lasts: "nextTurn" = until the start of the controller's next turn. */
 export type Duration = "endOfTurn" | "nextTurn";
@@ -111,7 +114,7 @@ export interface EffectParamsMap {
   discard: undefined; // the chosen card in a hand
   returnToHand: undefined; // the source card, from the discard
   supportBoost: undefined;
-  lookTopPick: { n: number; classification?: string; orLocationNamed?: string };
+  lookTopPick: { n: number; take: CardFilter[] }; // may take one card matching any filter
   addMod: { mod: Mod; until: Duration };
 }
 

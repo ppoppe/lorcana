@@ -1,4 +1,4 @@
-import type { AbilityDef, CardDefinition, Duration, EffectStep, InkColor, Keyword, Mod, TargetSpec } from "../types";
+import type { AbilityDef, AbilityTrigger, CardDefinition, CardFilter, Condition, Duration, EventFilter, EffectStep, InkColor, Keyword, Mod, TargetSpec } from "../types";
 
 export const slug = (s: string): string =>
   s.toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -28,3 +28,18 @@ export function character(spec: CharacterSpec): CardDefinition {
 /** Step: apply a timed modifier to the chosen card(s). */
 export const addMod = (mod: Mod, until: Duration, target?: TargetSpec, extra: { ifPrevious?: boolean } = {}): EffectStep =>
   ({ effectId: "addMod", params: { mod, until }, ...(target ? { target } : {}), ...extra });
+
+const SELF: CardFilter = { self: true };
+const on = (event: EventFilter["event"], subject: CardFilter, extra: Omit<EventFilter, "event" | "subject"> = {}): AbilityTrigger =>
+  ({ kind: "On", event: { event, subject, ...extra } });
+/** Triggers: "when you play this", "whenever this quests", ... Pass a filter to watch other cards instead. */
+export const onPlay = (subject: CardFilter = SELF): AbilityTrigger => on("played", subject);
+export const onQuest = (subject: CardFilter = SELF): AbilityTrigger => on("quested", subject);
+export const onChallenge = (subject: CardFilter = SELF, extra: Omit<EventFilter, "event" | "subject"> = {}): AbilityTrigger => on("challenged", subject, extra);
+export const onBanished = (subject: CardFilter = SELF, extra: Omit<EventFilter, "event" | "subject"> = {}): AbilityTrigger => on("banished", subject, extra);
+
+/** Condition: you played a character this turn (`another`: not this one). */
+export const playedCharacter = (another = false): Condition => ({
+  kind: "eventThisTurn",
+  event: { event: "played", subject: { side: "own", types: ["Character"], ...(another ? { other: true } : {}) } },
+});

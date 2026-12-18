@@ -1,5 +1,6 @@
 import { registerCard } from "../registry";
 import type { CardDefinition } from "../types";
+import { onPlay } from "./helpers";
 
 /** Stats and text verified against lorcana-oracle (set 12). */
 export const wildsUnknownCards: CardDefinition[] = [
@@ -20,10 +21,10 @@ export const wildsUnknownCards: CardDefinition[] = [
     keywords: [],
     abilities: [{
       name: "LET'S GO HOME",
-      trigger: { kind: "OnPlay" },
+      trigger: onPlay(),
       steps: [{
         effectId: "lookTopPick",
-        params: { n: 4, classification: "Toy", orLocationNamed: "Andy's Room" },
+        params: { n: 4, take: [{ types: ["Character"], classifications: ["Toy"] }, { types: ["Location"], names: ["Andy's Room"] }] },
       }],
     }],
   },

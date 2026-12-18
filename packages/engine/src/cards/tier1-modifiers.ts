@@ -1,10 +1,10 @@
 import { registerCard } from "../registry";
 import type { AbilityDef } from "../types";
-import { addMod, character } from "./helpers";
+import { addMod, character, onBanished, onPlay, onQuest, playedCharacter } from "./helpers";
 
 const fanTheFlames: AbilityDef = {
   name: "FAN THE FLAMES",
-  trigger: { kind: "OnPlay" },
+  trigger: onPlay(),
   steps: [
     { effectId: "ready", target: { side: "any" } },
     addMod({ kind: "flag", flag: "cantQuest" }, "endOfTurn", "previous"),
@@ -18,16 +18,16 @@ export const tier1ModifierCards = [
     fullName: "Mickey Mouse - Experienced Traveler", ink: "Amethyst", cost: 3, inkable: false,
     classifications: ["Dreamborn", "Hero", "Sorcerer"], stats: [2, 3, 1],
     abilities: [{
-      name: "EXPERIENCED TRAVELER", trigger: { kind: "OnQuest" },
-      steps: [{ effectId: "draw", params: { n: 1 }, optional: true, condition: { kind: "eventThisTurn", event: "played", who: "self", cardType: "Character", excludeSource: true } }],
+      name: "EXPERIENCED TRAVELER", trigger: onQuest(),
+      steps: [{ effectId: "draw", params: { n: 1 }, optional: true, condition: playedCharacter(true) }],
     }],
   }),
   character({
     fullName: "Sleepy - Deep Sleeper", ink: "Amethyst", cost: 1, inkable: true,
     classifications: ["Storyborn", "Ally", "Seven Dwarfs"], stats: [1, 2, 1],
     abilities: [{
-      name: "PLEASANT DREAMS", trigger: { kind: "OnBanished" },
-      steps: [{ effectId: "draw", params: { n: 1 }, optional: true, condition: { kind: "inPlay", who: "own", classifications: ["Seven Dwarfs", "Princess"] } }],
+      name: "PLEASANT DREAMS", trigger: onBanished(),
+      steps: [{ effectId: "draw", params: { n: 1 }, optional: true, condition: { kind: "exists", filter: { side: "own", classifications: ["Seven Dwarfs", "Princess"] } } }],
     }],
   }),
   character({
@@ -35,7 +35,7 @@ export const tier1ModifierCards = [
     classifications: ["Storyborn", "Ally", "Toy"], stats: [2, 3, 2],
     abilities: [{
       name: "SOMEBODY DO SOMETHING!", trigger: { kind: "Static" }, steps: [],
-      statics: [{ to: { scope: "own", names: ["Woody"] }, mod: { kind: "keyword", keyword: { kind: "Bodyguard" } } }],
+      statics: [{ to: { side: "own", names: ["Woody"] }, mod: { kind: "keyword", keyword: { kind: "Bodyguard" } } }],
     }],
   }),
   character({
@@ -43,7 +43,7 @@ export const tier1ModifierCards = [
     classifications: ["Storyborn", "Villain", "Queen", "Sorcerer"], stats: [2, 1, 1],
     abilities: [{
       name: "UNEQUALED CRUELTY", trigger: { kind: "Static" }, steps: [],
-      statics: [{ to: { scope: "self" }, mod: { kind: "stat", stat: "strength", amount: 2 }, when: { kind: "inPlay", who: "opposing", damaged: true } }],
+      statics: [{ to: { self: true }, mod: { kind: "stat", stat: "strength", amount: 2 }, when: { kind: "exists", filter: { side: "opposing", damaged: true } } }],
     }],
   }),
 ];

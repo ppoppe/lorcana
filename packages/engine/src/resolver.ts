@@ -9,27 +9,24 @@
  * - Steps that need an answer set `state.pending` and stop; answering resumes resolution.
  */
 import { getCard, runEffect } from "./registry";
-import { conditionHolds, hasKeyword } from "./derived";
+import { abilitiesOf, conditionHolds, eventMatches, hasKeyword, matchesCard } from "./derived";
 import { checkGameState, moveCard } from "./game";
 import { findCard, other } from "./util";
 import type {
   AbilityTrigger, Action, BagEntry, CardInstance, EffectFrame, EffectStep, GameEvent,
-  GameState, TargetFilter, Watch,
+  GameState, TargetFilter,
 } from "./types";
 
 const MAX_STEPS = 10_000; // runaway guard
 
-/** Cards a step may choose. Ward: opponents can't choose a Ward character. */
+/** Cards a step may choose (characters unless the filter says otherwise). Ward: opponents can't choose a Ward character. */
 export function validTargets(state: GameState, p: 0 | 1, f: TargetFilter, sourceUid: number): number[] {
-  const sides = f.side === "own" ? [p] : f.side === "opposing" ? [other(p)] : [p, other(p)];
   const zone = f.zone ?? "play";
-  const types = f.types ?? (zone === "play" ? ["Character" as const] : undefined);
+  const who = { controller: p, sourceUid };
   const out: number[] = [];
-  for (const side of sides) {
+  for (const side of [p, other(p)]) {
     for (const c of state.players[side][zone]) {
-      if (types && !types.includes(getCard(c.defId).type)) continue;
-      if (f.other && c.uid === sourceUid) continue;
-      if (f.damaged && c.damage === 0) continue;
+      if (!matchesCard(state, f, c, side, who, zone === "play" ? ["Character"] : undefined)) continue;
       if (zone === "play" && side !== p && hasKeyword(state, c, "Ward")) continue;
       out.push(c.uid);
     }
@@ -52,7 +49,7 @@ export function pushFrame(
 /** An action or song resolves right away, then goes to its owner's discard. */
 export function startAction(state: GameState, p: 0 | 1, card: CardInstance): void {
   const def = getCard(card.defId);
-  const steps = def.abilities.filter((a) => a.trigger.kind === "OnPlay").flatMap((a) => a.steps);
+  const steps = def.abilities.filter((a) => a.trigger.kind === "On" && a.trigger.event.event === "played" && a.trigger.event.subject.self).flatMap((a) => a.steps);
   pushFrame(state, p, card.uid, def.fullName, steps, card);
 }
 
@@ -62,22 +59,9 @@ export function startAbility(state: GameState, p: 0 | 1, card: CardInstance, abi
   pushFrame(state, p, card.uid, ab.name, ab.steps);
 }
 
-const triggerFor: Record<GameEvent["kind"], AbilityTrigger["kind"]> = {
-  played: "OnPlay", quested: "OnQuest", challenged: "OnChallenge", banished: "OnBanished",
-};
-
-function watches(watch: Watch, owner: 0 | 1, ownUid: number, ev: GameEvent): boolean {
-  switch (watch) {
-    case "self": return ev.uid === ownUid;
-    case "ownOther": return ev.player === owner && ev.uid !== ownUid;
-    case "opposing": return ev.player !== owner;
-    case "any": return true;
-  }
-}
-
 /**
  * Record an event in the turn log and queue every triggered ability that watches it.
- * `subject` is the card the event is about; it counts as a candidate even when no longer in play (banished).
+ * Cards in play are candidates; so is a banished card (it has just left play).
  */
 export function emit(state: GameState, ev: GameEvent, subject: CardInstance): void {
   state.turnLog.push(ev);
@@ -86,20 +70,12 @@ export function emit(state: GameState, ev: GameEvent, subject: CardInstance): vo
     for (const card of state.players[o].play) candidates.push({ owner: o, card });
   }
   if (ev.kind === "banished") candidates.push({ owner: ev.player, card: subject });
-  const wanted = triggerFor[ev.kind];
   for (const { owner, card } of candidates) {
-    const def = getCard(card.defId);
     const add = (name: string, steps: EffectStep[]): void => {
       state.bag.push({ id: state.nextUid++, player: owner, sourceUid: card.uid, defId: card.defId, name, steps });
     };
-    for (const ab of def.abilities) {
-      if (ab.trigger.kind !== wanted) continue;
-      if ("inChallenge" in ab.trigger && ab.trigger.inChallenge && !ev.inChallenge) continue;
-      const w = "watch" in ab.trigger ? ab.trigger.watch : undefined;
-      if (watches(w ?? "self", owner, card.uid, ev)) add(ab.name, ab.steps);
-    }
-    if (ev.kind === "quested" && ev.uid === card.uid && hasKeyword(state, card, "Support")) {
-      add("Support", [{ effectId: "supportBoost", target: { side: "own", other: true }, optional: true }]);
+    for (const ab of abilitiesOf(state, card)) {
+      if (ab.trigger.kind === "On" && eventMatches(state, ab.trigger.event, ev, owner, card.uid)) add(ab.name, ab.steps);
     }
   }
 }

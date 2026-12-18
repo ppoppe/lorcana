@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
-  addModifier, createGame, dealDamage, moveCard, advance, reduce, registerCard, tier1ReadyCards,
+  addModifier, createGame, matchesCard, dealDamage, moveCard, advance, reduce, registerCard, tier1ReadyCards,
 } from "../src/index";
 import type { CardDefinition, EffectStep, CardInstance, GameState } from "../src/index";
 
@@ -19,7 +19,7 @@ function game(): GameState {
 const base: Pick<CardDefinition, "ink" | "cost" | "inkable" | "classifications" | "keywords" | "abilities"> = { ink: "Amber", cost: 1, inkable: true, classifications: [], keywords: [], abilities: [] };
 registerCard({ ...base, id: "f-resist", name: "Resist", fullName: "Resist", type: "Character", strength: 1, willpower: 5, lore: 1, keywords: [{ kind: "Resist", value: 2 }] });
 registerCard({ ...base, id: "f-loc-plus", name: "Loc+", fullName: "Loc+", type: "Location", willpower: 6, lore: 2, moveCost: 1,
-  abilities: [{ name: "Bonus", trigger: { kind: "Static" }, steps: [], statics: [{ to: { scope: "self" }, mod: { kind: "stat", stat: "lore", amount: 1 } }] }] });
+  abilities: [{ name: "Bonus", trigger: { kind: "Static" }, steps: [], statics: [{ to: { self: true }, mod: { kind: "stat", stat: "lore", amount: 1 } }] }] });
 registerCard({ ...base, id: "f-loc", name: "Loc", fullName: "Loc", type: "Location", willpower: 6, lore: 2, moveCost: 1 });
 
 describe("foundation: zones, damage, game-state check", () => {
@@ -68,4 +68,37 @@ test("effect step params are checked at compile time", () => {
   // @ts-expect-error unknown effect id
   const unknown: EffectStep = { effectId: "drwa", params: { n: 1 } };
   expect([ok, typo, unknown]).toHaveLength(3);
+});
+
+describe("one filter vocabulary", () => {
+  test("a trigger can watch the defender role: 'whenever this is challenged'", () => {
+    registerCard({ ...base, id: "f-bait", name: "Bait", fullName: "Bait", type: "Character", strength: 1, willpower: 9, lore: 1,
+      abilities: [{ name: "Taunt", trigger: { kind: "On", event: { event: "challenged", subject: { side: "opposing" }, defender: { self: true } } },
+        steps: [{ effectId: "gainLore", params: { n: 1 } }] }] });
+    const s = game();
+    const bait = inst("f-bait", { exerted: true }), atk = inst(vanilla);
+    s.players[0].play.push(bait); s.players[1].play.push(atk);
+    const t = reduce(s, { type: "PASS_TURN" });
+    const after = reduce(t, { type: "CHALLENGE", attacker: atk.uid, defender: bait.uid });
+    expect(after.players[0].lore).toBe(1);
+  });
+  test("filters combine exerted, cost, keyword and willpower checks", () => {
+    const s = game();
+    const c = inst("f-resist", { exerted: true });
+    s.players[0].play.push(c);
+    const who = { controller: 0 as const, sourceUid: 0 };
+    expect(matchesCard(s, { exerted: true, maxCost: 1, hasKeyword: "Resist", minWillpower: 5 }, c, 0, who)).toBe(true);
+    expect(matchesCard(s, { exerted: false }, c, 0, who)).toBe(false);
+    expect(matchesCard(s, { maxCost: 0 }, c, 0, who)).toBe(false);
+    expect(matchesCard(s, { hasKeyword: "Ward" }, c, 0, who)).toBe(false);
+    expect(matchesCard(s, { side: "opposing" }, c, 0, who)).toBe(false);
+  });
+  test("a granted Support keyword gives the Support trigger", () => {
+    let s = game();
+    const a = inst(vanilla), b = inst(vanilla);
+    s.players[0].play.push(a, b);
+    addModifier(s, a.uid, a.uid, { kind: "keyword", keyword: { kind: "Support" } }, { until: "endOfTurn" });
+    s = reduce(s, { type: "QUEST", uid: a.uid });
+    expect(s.pending?.kind).toBe("confirm");
+  });
 });
