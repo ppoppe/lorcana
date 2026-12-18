@@ -1,12 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
-import { LORE_TO_WIN, other } from "../../engine/src/index";
+import { LORE_TO_WIN, getCard, other } from "../../engine/src/index";
 import type { Action, CardInstance } from "../../engine/src/index";
 import { bots } from "./data";
 import { CardView } from "./CardView";
 import { describeAction } from "./game";
 import type { Game } from "./game";
-import { optionsFor, sourceUid, whyNot } from "./moves";
+import { optionsFor, sourceUid, whyCantChallenge, whyNot } from "./moves";
 import type { Option } from "./moves";
 import { BotInfoModal, ConfirmModal, InspectModal, Modal, PendingModal, PileModal } from "./Overlays";
 import type { Inspected } from "./Overlays";
@@ -18,7 +18,7 @@ type Modal = null | { kind: "pass" } | { kind: "menu" } | { kind: "leave" } | { 
 
 /** Font size (px) that makes a row of cards fit the play area; */
 function rowFont(cards: CardInstance[]): number {
-  const em = cards.reduce((t) => t + 7.8 + 1, 0);
+  const em = cards.reduce((t, c) => t + (getCard(c.defId).type === "Location" ? 10.8 : 7.8) + (c.exerted ? 3.8 : 1), 0);
   return Math.max(6.5, Math.min(10, 950 / Math.max(em, 1)));
 }
 
@@ -44,7 +44,7 @@ export function Board({ game, viewer, onMenu }: { game: Game; viewer: 0 | 1; onM
   const [sheetPos, setSheetPos] = useState<{ x: number; y: number; below: boolean } | null>(null);
 
   useEffect(() => { setSel(null); setTargeting(null); }, [version]);
-  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(""), 1800); return () => clearTimeout(t); }, [toast]);
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(""), 3500); return () => clearTimeout(t); }, [toast]);
 
   // Pending target choice with every option on the board: use target mode. Otherwise a list modal handles it.
   const onBoard = (uid: number): boolean => [0, 1].some((p) => s.players[p as 0 | 1].play.some((c) => c.uid === uid));
@@ -98,6 +98,11 @@ export function Board({ game, viewer, onMenu }: { game: Game; viewer: 0 | 1; onM
       for (const o of opts) { const a = o.targets?.get(t); if (a) { game.act(a); return; } }
     }
     const inHand = me.hand.some((c) => c.uid === uid);
+    if (onCard && !inHand) { // a character dropped on a card that gives no legal move: say why
+      const t = Number(onCard.dataset.uid);
+      flash(them.play.some((c) => c.uid === t) ? `Can't challenge: ${whyCantChallenge(s, uid, t) ?? "not now"}` : "Can't drop it there");
+      return;
+    }
     if (zone && inHand) {
       const a = legal.find((m) => (zone === "play" ? m.type === "PLAY_CARD" && m.uid === uid && m.shiftOnto === undefined && !m.exerted : m.type === "INK_CARD" && m.uid === uid));
       if (a) { game.act(a); return; }

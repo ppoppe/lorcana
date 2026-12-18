@@ -58,11 +58,10 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 .card .loreb{position:absolute;right:-.5em;top:2.4em;background:#f3c54a;color:#432;font:700 1.1em/1.6em system-ui;width:1.6em;height:1.6em;border-radius:.4em;text-align:center}
 .card .dmg{position:absolute;left:50%;bottom:2.8em;transform:translateX(-50%);background:#c01818;border:.2em solid #fff;border-radius:50%;width:2.2em;height:2.2em;font:700 1.2em/1.6em system-ui;text-align:center;z-index:2}
 .card .under{position:absolute;right:.2em;top:.2em;background:#0008;border-radius:.4em;padding:0 .3em;font-size:.8em}
-.card.exerted{transform:rotate(7deg);filter:brightness(.68) saturate(.7);margin:0 .3em} /* stays upright and readable: dimmed + tilted + labelled */
-.card .exb{position:absolute;left:50%;top:1.9em;transform:translateX(-50%);background:#000b;color:#ffd98a;border-radius:.6em;padding:0 .6em;font:700 .8em/1.5 system-ui;letter-spacing:.04em;text-transform:uppercase;z-index:2}
+.card.exerted{transform:rotate(90deg);margin:0 1.5em}
 .card.wet::after{content:"💧";position:absolute;right:.2em;bottom:1.2em;font-size:1em}
 .card.sel{outline:.3em solid #fff;transform:translateY(-1em);box-shadow:0 0 1.8em #fff9;z-index:3}
-.card.exerted.sel{transform:rotate(7deg) translateY(-1em)}
+.card.exerted.sel{transform:rotate(90deg) translateY(-1em)}
 .card.tgt{outline:.3em solid #ff5a5a;box-shadow:0 0 1.6em #f55a}
 .card.can{outline:.2em solid #6ee7a0}
 .card.hinted{outline:.3em solid #c9b6ff;box-shadow:0 0 1.4em #c9b6ff99}
@@ -105,3 +104,12 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 .card.dragging{opacity:.3}
 .dragghost{position:absolute;z-index:60;pointer-events:none;transform:translate(-50%,-55%) rotate(-4deg);filter:drop-shadow(0 .8em 1em #000a)}
 .box.dropok{border-color:#6ee7a0;background:#6ee7a01f;box-shadow:0 0 18px #6ee7a066}
+
+/* locations are printed sideways: landscape box, art rotated to read normally */
+.card.loc{width:10.8em;height:7.8em;overflow:hidden}
+.card.loc.hasimg{padding:0}
+.card.loc.hasimg>.art,.card.loc.hasimg>.nm,.card.loc.hasimg>.kw,.card.loc.hasimg>.stats,.card.loc.hasimg>.loreb{display:none}
+.card.loc .cost{left:-.2em;top:-.2em;z-index:3}
+.locimg{position:absolute;left:50%;top:50%;width:7.8em;height:10.8em;transform:translate(-50%,-50%) rotate(90deg);background-size:cover;background-position:center}
+.locfull{position:relative;width:420px;height:300px;border-radius:14px;overflow:hidden;box-shadow:0 8px 30px #000a}
+.locfull img{position:absolute;left:50%;top:50%;width:300px;height:420px;transform:translate(-50%,-50%) rotate(90deg)}

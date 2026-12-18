@@ -63,15 +63,17 @@ export function CardView({ defId, inst, state, cls = "", faceDown, size, onTap, 
   const str = live && def.strength !== undefined ? strength(state, inst) : def.strength;
   const wil = live && def.willpower !== undefined ? willpower(state, inst) : def.willpower;
   const lor = live && def.lore !== undefined ? lore(state, inst) : def.lore;
-  const classes = ["card", inst?.exerted ? "exerted" : "", inst && !inst.dry && def.type === "Character" ? "wet" : "", def.inkable ? "" : "uninkable", cls].join(" ");
+  const isLoc = def.type === "Location"; // locations are printed sideways: drawn landscape, with the art turned to read normally
+  const classes = ["card", isLoc ? "loc" : "", isLoc && img ? "hasimg" : "", inst?.exerted ? "exerted" : "", inst && !inst.dry && def.type === "Character" ? "wet" : "", def.inkable ? "" : "uninkable", cls].join(" ");
   const sub = def.type === "Character" ? kws.map(kwText).join(", ") : def.type === "Location" ? `Location · move ${def.moveCost ?? 0}` : def.type;
   return (
     <div className={classes} style={{ ...style, ["--c" as string]: `var(--${def.ink})` }} data-uid={inst?.uid} {...press}>
       <div className="cost">{def.cost}</div>
+      {isLoc && img && <div className="locimg" style={{ backgroundImage: `url(${cardImageUrl(def.id)})` }} />}
       <div className="art">
         <span className="emo">{TYPE_EMOJI[def.type]}</span>
         {img && <>
-          <div className="artimg" style={{ backgroundImage: `url(${cardImageUrl(def.id)})` }} />
+          {!isLoc && <div className="artimg" style={{ backgroundImage: `url(${cardImageUrl(def.id)})` }} />}
           <img src={cardImageUrl(def.id)} alt="" style={{ display: "none" }} onError={() => setImg(false)} />
         </>}
       </div>
@@ -80,7 +82,6 @@ export function CardView({ defId, inst, state, cls = "", faceDown, size, onTap, 
       {str !== undefined && wil !== undefined ? <div className="stats"><b>⚔{str}</b><b>🛡{wil}</b></div> : <div className="stats" />}
       {lor ? <div className="loreb">{lor}</div> : null}
       {inst && inst.damage > 0 ? <div className="dmg">{inst.damage}</div> : null}
-      {inst?.exerted ? <div className="exb">exerted</div> : null}
       {inst?.under?.length ? <div className="under">+{inst.under.length}</div> : null}
       {badge}
     </div>

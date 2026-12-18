@@ -32,7 +32,9 @@ export function InspectModal({ item, state, onClose }: { item: Inspected; state:
   return (
     <Modal onClose={onClose}>
       <div className="inspect">
-        {img ? <img className="fullcard" src={cardImageUrl(item.defId)} alt={info.title} draggable={false} onError={() => setImg(false)} />
+        {img ? (getCard(item.defId).type === "Location"
+          ? <div className="locfull"><img src={cardImageUrl(item.defId)} alt={info.title} draggable={false} onError={() => setImg(false)} /></div>
+          : <img className="fullcard" src={cardImageUrl(item.defId)} alt={info.title} draggable={false} onError={() => setImg(false)} />)
           : <CardView defId={item.defId} inst={item.inst} state={state} size={32} />}
         <div className="rules"><b>{info.title}</b>{info.lines.map((l, i) => <div key={i}>{l}</div>)}<div className="faint">Tap anywhere to close</div></div>
       </div>

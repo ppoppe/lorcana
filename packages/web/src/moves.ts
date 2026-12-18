@@ -1,5 +1,5 @@
-import { abilitiesOf, findCard, getCard, playPrice } from "../../engine/src/index";
-import type { Action, GameState } from "../../engine/src/index";
+import { abilitiesOf, actionCost, findCard, getCard, hasFlag, hasKeyword, other, playPrice } from "../../engine/src/index";
+import type { Action, CardInstance, GameState } from "../../engine/src/index";
 import { cardName } from "./game";
 
 /** The card an action is "about", i.e. the card a player taps to start it. */
@@ -67,6 +67,35 @@ export function optionsFor(state: GameState, uid: number, legal: Action[]): Opti
   return opts;
 }
 
+/** Why `attackerUid` can't challenge (`defenderUid`, or anything when omitted), in plain words; undefined if it can. Mirrors the engine's challenge rules. */
+export function whyCantChallenge(state: GameState, attackerUid: number, defenderUid?: number): string | undefined {
+  const f = findCard(state, attackerUid);
+  if (!f || f.zone !== "play") return undefined;
+  const at = f.card, p = f.p, name = getCard(at.defId).name;
+  if (getCard(at.defId).type !== "Character") return `${name} isn't a character`;
+  if (at.exerted) return `${name} is exerted`;
+  if (!at.dry && !hasKeyword(state, at, "Rush")) return `${name} was just played (needs Rush to challenge right away)`;
+  if (hasFlag(state, at, "cantChallenge")) return `${name} can't challenge right now`;
+  if (actionCost(state, at, "challenge") > readyInk(state, p)) return `${name} needs more ink to challenge`;
+  const foes = state.players[other(p)].play;
+  const reach = (x: CardInstance): boolean => !hasKeyword(state, x, "Evasive") || hasKeyword(state, at, "Evasive");
+  const why = (d: CardInstance): string | undefined => {
+    const dd = getCard(d.defId);
+    if (dd.type === "Location") return undefined;
+    if (dd.type !== "Character") return `${dd.name} can't be challenged`;
+    if (!d.exerted) return `${dd.name} is ready: only exerted characters can be challenged`;
+    if (!reach(d)) return `${dd.name} has Evasive: only Evasive characters can challenge it`;
+    const guard = foes.find((x) => x.exerted && x.uid !== d.uid && getCard(x.defId).type === "Character" && hasKeyword(state, x, "Bodyguard") && reach(x));
+    if (guard && !hasKeyword(state, d, "Bodyguard")) return `${getCard(guard.defId).name} has Bodyguard and must be challenged first`;
+    return undefined;
+  };
+  if (defenderUid !== undefined) { const d = foes.find((x) => x.uid === defenderUid); return d ? why(d) : undefined; }
+  if (foes.length === 0) return "the opponent has nothing in play to challenge";
+  const reasons = foes.map(why);
+  if (reasons.some((r) => r === undefined)) return undefined;
+  return foes.every((d) => !d.exerted) ? "the opponent's characters are all ready: only exerted characters can be challenged" : reasons[0];
+}
+
 /** Why tapping a card did nothing (shown as a brief toast). */
 export function whyNot(state: GameState, uid: number): string {
   const f = findCard(state, uid);
@@ -78,8 +107,11 @@ export function whyNot(state: GameState, uid: number): string {
     return `${def.name} can't be played right now`;
   }
   if (f.zone === "play") {
+    if (def.type !== "Character") return `${def.name} has nothing to do right now`;
     if (f.card.exerted) return `${def.name} is exerted`;
     if (!f.card.dry) return `${def.name} was just played`;
+    const quest = hasFlag(state, f.card, "cantQuest") ? "can't quest this turn" : "can't quest";
+    return `${def.name} ${quest}, and can't challenge: ${whyCantChallenge(state, uid) ?? "no legal target"}`;
   }
   return `${cardName(state, uid)} has no legal moves`;
 }
