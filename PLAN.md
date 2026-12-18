@@ -1,8 +1,8 @@
 # Project Plan — Lorcana Sim & iPad Trainer
 
 ## Next Up
-- 1.7 done (Tier 2 cards, Shift, start/end-of-turn triggers, mass/self/trigger targets, granted abilities, both deck JSONs). Next: 1.8 test suite (mulligan, wet ink, keywords, songs, locations, deck validation).
-- Card data confirmed against the physical cards: Daring Heroics quantities, Sleepy Hollow willpower (6), Mrs. Incredible - Super Stretchy and Andy's Room (willpower 8) confirmed against the physical cards. Approximations: Lenny's "once per turn" = only while exerted; Strange Things = two optional picks; challenge triggers resolve after damage; Reckless must-challenge still deferred.
+- Phase 1 complete (1.8 done). Next: Phase 2, 2.1 pluggable `Strategy` interface.
+- Known approximations: Lenny's "once per turn" = only while exerted; Strange Things = two optional picks; challenge triggers resolve after damage; Reckless must-challenge not enforced.
 
 ---
 
@@ -24,7 +24,7 @@
 - [x] **1.7 Starter Decks — Tier 2 (Remaining Cards & Full 60-Card Lists):** Implement remaining cards and write `data/decks/wilds-unknown-amber-emerald.json` and `data/decks/wilds-unknown-amethyst-ruby.json`:
   - *Amber/Emerald remaining:* Hamm - Piggy Bank, Rex - Protective Dinosaur, Buzz Lightyear - On the Way, Jessie - Lively Cowgirl, Lenny - Toy Binoculars, Merida - Gifted Archer, Safety Rope, This Growing Pressure, Strange Things, Andy's Room - Home Base.
   - *Amethyst/Ruby remaining:* Edna Mode - Fashion Designer, Jack-Jack Parr - Incredible Potential, Mrs. Incredible - Super Stretchy, Negaduck - Public Enemy Number One, Frozone - Super Cool, Mushu's Rocket, Super Suit, Inner Strength, Hero Work, Super Relocation Program, Sleepy Hollow - The Bridge.
-- [ ] **1.8 Rules Unit Test Suite:** Write comprehensive Vitest tests covering mulligan, wet ink, keywords, songs, locations, deck validation, and starter deck legality.
+- [x] **1.8 Rules Unit Test Suite:** Write comprehensive Vitest tests covering mulligan, wet ink, keywords, songs, locations, deck validation, and starter deck legality.
 
 ## Phase 2: Strategy Bots & Monte Carlo Runner (`packages/engine` + `packages/sim`)
 - [ ] **2.1 Pluggable `Strategy` Interface:** Define `chooseMulligan(hand, state)` and `evaluateActions(state, legalActions) -> ScoredAction[]`.
