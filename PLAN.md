@@ -2,7 +2,7 @@
 
 ## Next Up
 - 1.7 done (Tier 2 cards, Shift, start/end-of-turn triggers, mass/self/trigger targets, granted abilities, both deck JSONs). Next: 1.8 test suite (mulligan, wet ink, keywords, songs, locations, deck validation).
-- Unverified card data: the Daring Heroics quantities (web source, not oracle). Sleepy Hollow willpower (6), Mrs. Incredible - Super Stretchy and Andy's Room (willpower 8) confirmed against the physical cards. Approximations: Lenny's "once per turn" = only while exerted; Strange Things = two optional picks; challenge triggers resolve after damage; Reckless must-challenge still deferred.
+- Card data confirmed against the physical cards: Daring Heroics quantities, Sleepy Hollow willpower (6), Mrs. Incredible - Super Stretchy and Andy's Room (willpower 8) confirmed against the physical cards. Approximations: Lenny's "once per turn" = only while exerted; Strange Things = two optional picks; challenge triggers resolve after damage; Reckless must-challenge still deferred.
 
 ---
 
