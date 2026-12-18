@@ -42,6 +42,7 @@
 - [ ] **3.2 Built-in Deck Builder:** Build card browser sourced from `implementedCards` with ink/cost/type filters, tap `+1/-1` deck list, live ink curve + inkable/uninkable ratio bar, `localStorage` persistence, and clipboard JSON/text import-export.
 - [x] **3.3 Offline PWA & Card Art Script:** (done: `vite-plugin-pwa` offline app + manifest/icons, `.github/workflows/pages.yml` deploys to GitHub Pages without art; card art script + CSS fallback: `npm run cards:images`, `scripts/fetch-card-images.ts`, art is `public/cards/<id>.webp`, git-ignored) Configure `vite-plugin-pwa` for airplane-mode iPad caching, CSS card-frame fallback, and `scripts/fetch-card-images.ts` for local `.webp` artwork.
 - [ ] **3.4 Match Log Export:** Add one-tap download/copy of recorded human JSONL decision logs from completed iPad games.
+- [ ] **3.6 Playtest backlog:** long-press an opponent's played card to see what it is (believed to work already, verified by e2e; confirm on iPad).
 - [ ] **3.5 Pickable Table Backgrounds (backlog):** Selectable playmat/table themes (mat art, wood grain, felt) behind the board, stored in `localStorage`; CSS/gradient-based defaults so nothing copyrighted is committed. Board layout should keep the background on one swappable layer (CSS variable) from 3.1 onward.
 
 ## Phase 4: Two-Device Multiplayer (`packages/web`)

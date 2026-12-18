@@ -70,6 +70,11 @@ try {
   await page.waitForFunction(() => document.querySelector(".phase")?.textContent?.includes("Your turn"), null, { timeout: 20000 });
   check("bot took its turn and play returned to us", true);
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/board2.png` });
+  const oc = page.locator(".mat.opp .box.play .card").first();
+  if ((await oc.count()) > 0) {
+    await oc.dispatchEvent("pointerdown"); await page.waitForTimeout(600); await oc.dispatchEvent("pointerup");
+    check("long-press on an opponent's card in play opens inspect", await page.locator(".inspect").isVisible());
+  } else console.log("skip long-press on opponent card (bot has no cards in play)");
   check("no console/page errors", errors.length === 0);
   if (errors.length) console.log(errors.slice(0, 3).join("\n"));
 } catch (e) { failed++; if (process.env.SHOT_DIR) await (browser.contexts()[0]?.pages()[0]?.screenshot({ path: `${process.env.SHOT_DIR}/fail.png` }).catch(() => {})); console.log("FAIL", String(e).split("\n")[0]); if (errors.length) console.log(errors.slice(0, 3).join("\n")); }
