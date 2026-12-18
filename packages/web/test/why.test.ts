@@ -17,7 +17,7 @@ describe("why a challenge is not possible", () => {
     const { s, a, d } = scenario("goofy-marleys-clumsy-spirit", "sleepy-deep-sleeper");
     expect(whyCantChallenge(s, a.uid, d.uid)).toMatch(/ready: only exerted/);
     expect(whyCantChallenge(s, a.uid)).toMatch(/all ready/);
-    expect(whyNot(s, a.uid)).toMatch(/can't challenge: the opponent's characters are all ready/);
+    expect(whyNot(s, a.uid)).toMatch(/or challenge \(the opponent's characters are all ready/);
   });
   it("is fine once the defender is exerted, and mentions Evasive when the attacker lacks it", () => {
     const { s, a, d } = scenario("goofy-marleys-clumsy-spirit", "hamish-hubert-harris-troublemaking-triplets");
