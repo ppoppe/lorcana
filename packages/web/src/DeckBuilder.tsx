@@ -4,6 +4,7 @@ import type { CardType, InkColor } from "../../engine/src/index";
 import { CardView, rulesText } from "./CardView";
 import { check, countOf, deckStats, formatDeckText, newDeckId, parseDeckText, upsertDeck } from "./decks";
 import type { SavedDeck } from "./decks";
+import { cardSets, setNames } from "./data";
 import { BigCard, Modal } from "./Overlays";
 
 const INKS: InkColor[] = ["Amber", "Amethyst", "Emerald", "Ruby", "Sapphire", "Steel"];
@@ -11,6 +12,10 @@ const TYPES: CardType[] = ["Character", "Action", "Song", "Item", "Location"];
 const COSTS = [0, 1, 2, 3, 4, 5, 6, 7, 8]; // 8 = "8+"
 const MAX_COPIES = 4;
 const ALL = Object.values(implementedCards).sort((a, b) => INKS.indexOf(a.ink) - INKS.indexOf(b.ink) || a.cost - b.cost || a.fullName.localeCompare(b.fullName));
+
+const SETS_KEY = "lorcana.sets";
+const loadSets = (): Set<string> => { try { return new Set(JSON.parse(localStorage.getItem(SETS_KEY) ?? "[]") as string[]); } catch { return new Set(); } };
+const SET_CODES = Object.keys(setNames).sort((a, b) => +a - +b);
 
 const toggle = <T,>(set: Set<T>, v: T): Set<T> => { const n = new Set(set); if (n.has(v)) n.delete(v); else n.add(v); return n; };
 
@@ -49,6 +54,7 @@ export function DeckBuilder({ deck, onClose }: { deck: SavedDeck; onClose: () =>
   const [inks, setInks] = useState<Set<InkColor>>(new Set());
   const [types, setTypes] = useState<Set<CardType>>(new Set());
   const [costs, setCosts] = useState<Set<number>>(new Set());
+  const [sets, setSets] = useState<Set<string>>(loadSets);
   const [inkableOnly, setInkableOnly] = useState(false);
   const [query, setQuery] = useState("");
   const [id] = useState(deck.id || newDeckId());
@@ -65,8 +71,8 @@ export function DeckBuilder({ deck, onClose }: { deck: SavedDeck; onClose: () =>
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     return ALL.filter((c) => (!inks.size || inks.has(c.ink)) && (!types.size || types.has(c.type)) && (!costs.size || costs.has(Math.min(c.cost, 8)))
-      && (!inkableOnly || c.inkable) && (!q || c.fullName.toLowerCase().includes(q)));
-  }, [inks, types, costs, inkableOnly, query]);
+      && (!sets.size || (cardSets[c.id] ?? []).some((x) => sets.has(x))) && (!inkableOnly || c.inkable) && (!q || c.fullName.toLowerCase().includes(q)));
+  }, [inks, types, costs, sets, inkableOnly, query]);
   const rows = Object.entries(cards).map(([cid, n]) => ({ c: implementedCards[cid], n })).filter((r) => r.c)
     .sort((a, b) => (a.c?.cost ?? 0) - (b.c?.cost ?? 0) || (a.c?.fullName ?? "").localeCompare(b.c?.fullName ?? ""));
 
@@ -102,6 +108,14 @@ export function DeckBuilder({ deck, onClose }: { deck: SavedDeck; onClose: () =>
       <div className="bcards">
         <div className="bfilters">
           <input className="search" value={query} placeholder="Search cards" onChange={(e) => setQuery(e.target.value)} />
+          {SET_CODES.length > 1 && (
+            <div className="chips">
+              <span className="faint">My sets</span>
+              {SET_CODES.map((code) => (
+                <button key={code} className={`chip ${sets.has(code) ? "on" : ""}`} onClick={() => { const n = toggle(sets, code); setSets(n); localStorage.setItem(SETS_KEY, JSON.stringify([...n])); }}>{setNames[code]}</button>
+              ))}
+            </div>
+          )}
           <div className="chips">
             {INKS.map((i) => <button key={i} className={`chip ink ${inks.has(i) ? "on" : ""}`} style={{ ["--c" as string]: `var(--${i})` }} onClick={() => setInks(toggle(inks, i))}>{i}</button>)}
           </div>

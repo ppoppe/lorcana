@@ -14,6 +14,11 @@ try {
   await page.getByRole("button", { name: "My decks" }).first().click();
   await page.getByRole("button", { name: /^Copy “/ }).first().click();
   check("starter copy opens builder, legal", await page.getByText("✓ Legal deck").isVisible());
+  const all = Number((await page.getByText(/^\d+ cards ·/).innerText()).split(" ")[0]);
+  await page.getByRole("button", { name: "Archazia's Island" }).click();
+  const some = Number((await page.getByText(/^\d+ cards ·/).innerText()).split(" ")[0]);
+  check("set filter narrows the card list", some > 0 && some < all);
+  await page.getByRole("button", { name: "Archazia's Island" }).click();
   const before = await page.locator(".count").innerText();
   await page.locator(".brow .step").first().click(); // −1 on first row
   check("minus changes count", (await page.locator(".count").innerText()) !== before);

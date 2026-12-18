@@ -36,4 +36,9 @@ export const hintBotId = (botId: string): string => (library[botId] ? botId : Ob
 
 /** Rules text per card id, fetched at build time into generated/cardtext.json (absent or partial is fine). */
 const textFiles = import.meta.glob<Record<string, string[]>>("./generated/cardtext.json", { eager: true, import: "default" });
+/** Which sets each card was printed in, fetched at build time into generated/cardsets.json (absent: the set filter is hidden). */
+const setFiles = import.meta.glob<{ sets?: Record<string, string>; cards?: Record<string, string[]> }>("./generated/cardsets.json", { eager: true, import: "default" });
+const setData = Object.values(setFiles)[0] ?? {};
+export const setNames: Record<string, string> = setData.sets ?? {};
+export const cardSets: Record<string, string[]> = setData.cards ?? {};
 export const cardText: Record<string, string[]> = Object.values(textFiles)[0] ?? {};
