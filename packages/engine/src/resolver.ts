@@ -273,7 +273,7 @@ export function answerPending(state: GameState, action: Action): void {
 
 /** How many of what a step's `scale` asks for. */
 function countFor(state: GameState, f: EffectFrame, c: Count, targets: number[]): number {
-  if (c.kind === "movedPrincess") return (f.moved ?? []).some((u) => getCard(findCard(state, u)?.card.defId ?? "")?.classifications.includes("Princess")) ? 1 : 0;
+  if (c.kind === "movedPrincess") return (f.moved ?? []).some((u) => (findCard(state, u) ? getCard(findCard(state, u)!.card.defId).classifications.includes("Princess") : false)) ? 1 : 0;
   if (c.kind === "moved") return (f.moved ?? []).length;
   if (c.kind === "healed") return f.healed ?? 0;
   if (c.kind === "previousLore") { const p = f.last?.[0] === undefined ? undefined : findCard(state, f.last[0]); return p ? getCard(p.card.defId).lore ?? 0 : 0; }

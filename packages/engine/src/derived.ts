@@ -16,9 +16,27 @@ const SUPPORT: AbilityDef = {
 };
 
 /** A card's abilities: printed ones plus those its keywords stand for (Support is a quest trigger). */
+let grantingStatics = false; // re-entrancy guard: matching a grant's target can read keywords, which read abilities
 export function abilitiesOf(state: GameState, card: CardInstance): AbilityDef[] {
   const out = [...getCard(card.defId).abilities];
   for (const m of modsFor(state, card, false)) if (m.kind === "grant") out.push(m.ability);
+  const here = grantingStatics ? undefined : findCard(state, card.uid);
+  if (here?.zone === "play") { // abilities granted by other cards' static abilities (Cogsworth); sources are read by their printed abilities only
+    grantingStatics = true;
+    try {
+      for (const p of [0, 1] as const) for (const src of state.players[p].play) {
+        for (const ab of getCard(src.defId).abilities) {
+          if (ab.trigger.kind !== "Static") continue;
+          for (const se of ab.statics ?? []) {
+            if (se.mod.kind !== "grant" || (se.zone ?? "play") !== "play") continue;
+            if (!matchesCard(state, se.to, card, here.p, { controller: p, sourceUid: src.uid }, se.to.self ? undefined : ["Character"])) continue;
+            if (se.when && !conditionHolds(state, se.when, p, src.uid)) continue;
+            out.push(se.mod.ability);
+          }
+        }
+      }
+    } finally { grantingStatics = false; }
+  }
   if (keywordsOf(state, card, false).some((k) => k.kind === "Support")) out.push(SUPPORT);
   return out;
 }
@@ -110,13 +128,16 @@ export function challengeResist(state: GameState, card: CardInstance): number {
   return n;
 }
 
-export function playDiscount(state: GameState, card: CardInstance): number {
+/** Indices of the one-shot "next card costs less" discounts that apply to this card. */
+export function matchingDiscounts(state: GameState, card: CardInstance): number[] {
   const owner = findCard(state, card.uid)?.p;
-  const type = getCard(card.defId).type;
-  let n = 0;
-  const cls = getCard(card.defId).classifications;
-  for (const d of state.playDiscounts) if (d.player === owner && d.types.includes(type) && (!d.classification || cls.includes(d.classification))) n += d.ink;
-  return n;
+  const def = getCard(card.defId);
+  const out: number[] = [];
+  state.playDiscounts.forEach((d, i) => { if (d.player === owner && d.types.includes(def.type) && (!d.classification || def.classifications.includes(d.classification))) out.push(i); });
+  return out;
+}
+export function playDiscount(state: GameState, card: CardInstance): number {
+  return matchingDiscounts(state, card).reduce((n, i) => n + (state.playDiscounts[i] as { ink: number }).ink, 0);
 }
 
 export function keywordsOf(state: GameState, card: CardInstance, statics = true): Keyword[] {

@@ -1,7 +1,7 @@
 import { getCard } from "./registry";
 import { advance, answerPending, emit, queueTurnTriggers, startAbility, startAction } from "./resolver";
 import { shuffle } from "./rng";
-import { abilitiesOf, actionCost, challengeResist, defendBonus, cost, expireModifiers, getKeyword, hasFlag, hasKeyword, lore, playDiscount, playPrice, shiftDiscount, strength, willpower } from "./derived";
+import { abilitiesOf, actionCost, challengeResist, defendBonus, cost, expireModifiers, getKeyword, hasFlag, hasKeyword, lore, matchingDiscounts, playDiscount, playPrice, shiftDiscount, strength, willpower } from "./derived";
 import { findCard, findKeyword, other } from "./util";
 import type {
   Action, CardDefinition, CardInstance, GameEvent, GameState, PendingChoice, PlayerState,
@@ -439,9 +439,7 @@ function apply(state: GameState, action: Action): void {
     }
     case "PLAY_CARD": {
       if (discountUsed) { // the one-shot discount applies to this card, and is spent
-        const type = getCard((find(pl.hand, action.uid) as CardInstance).defId).type;
-        const i = state.playDiscounts.findIndex((d) => d.player === p && d.types.includes(type));
-        if (i >= 0) state.playDiscounts.splice(i, 1);
+        for (const i of matchingDiscounts(state, find(pl.hand, action.uid) as CardInstance).reverse()) state.playDiscounts.splice(i, 1);
       }
       if (action.alt && getCard((find(pl.hand, action.uid) as CardInstance).defId).altPlay?.cost === "banishItem") {
         const it = find(pl.play, action.alt[0] as number) as CardInstance;

@@ -137,4 +137,29 @@ describe("expansion batch 8 (reveal, deck peeks, alternate play, recycling)", ()
     const r = play(s, "restoring-the-crown"); s = settle(r.s);
     expect(inPlay(s, foe.uid, 1)).toBeUndefined();
   });
+  test("Cogsworth grants his activated ability to Reckless characters through a static", () => {
+    const s = game();
+    put(s, "cogsworth-talking-clock", "play");
+    const d = put(s, "denahi-impatient-hunter", "play");
+    expect(legalActions(s).some((a) => a.type === "USE_ABILITY" && a.uid === d.uid)).toBe(true);
+  });
+  test("stacked one-shot discounts are all spent together", () => {
+    let s = game(0);
+    s.playDiscounts.push({ player: 0, ink: 1, types: ["Character"], sourceUid: 1 }, { player: 0, ink: 1, types: ["Character"], sourceUid: 2 });
+    const c = put(s, "cinderella-ballroom-sensation", "hand"); // cost 2
+    s = reduce(s, { type: "PLAY_CARD", uid: c.uid });
+    expect(inPlay(s, c.uid)).toBeDefined();
+    expect(s.playDiscounts.length).toBe(0);
+  });
+  test("games replay identically from a seed and survive a JSON round-trip", () => {
+    const run = (): string => {
+      let s = createGame([deck, deck], 11);
+      for (let i = 0; i < 300 && s.phase !== "gameOver"; i++) {
+        const acts = legalActions(s);
+        s = reduce(JSON.parse(JSON.stringify(s)) as GameState, acts[(i * 7) % acts.length]!);
+      }
+      return JSON.stringify(s);
+    };
+    expect(run()).toBe(run());
+  });
 });
