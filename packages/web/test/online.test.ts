@@ -45,6 +45,9 @@ describe("two-device play", () => {
           await flush();
         }
         expect(JSON.stringify(remote.state)).toBe(JSON.stringify(redactFor(g.state, 1)));
+        // the guest's board asks for legal moves on every render, including on the host's turn (hidden hand): must not throw
+        expect(() => remote.legal()).not.toThrow();
+        if (g.acting === 0) expect(remote.legal()).toEqual([]);
       }
       expect(g.over).toBe(true);
       expect(remote.over).toBe(true);

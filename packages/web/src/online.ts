@@ -89,6 +89,7 @@ export class RemoteGame implements GameView {
   get acting(): 0 | 1 { return actingPlayer(this.state); }
   get over(): boolean { return this.state.phase === "gameOver"; }
   legal(): Action[] {
+    if (this.acting !== this.seat) return []; // the other player's hand is hidden from us: only the host can list their moves
     if (this.legalCache?.state !== this.state) this.legalCache = { state: this.state, legal: legalActions(this.state) };
     return this.legalCache.legal;
   }
