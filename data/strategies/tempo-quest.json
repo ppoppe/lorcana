@@ -1,0 +1,18 @@
+{
+  "name": "tempo-quest",
+  "description": "Balanced. Spend all your ink every turn, quest when it is safe, and only fight when it wins the trade.",
+  "mulliganKeepCost": 4,
+  "rules": [
+    { "id": "curve", "note": "spend as much ink as I can", "do": "play-character", "when": "it is as expensive as I can afford", "score": 15 },
+    { "id": "curve-other", "note": "spend as much ink as I can", "do": "play-item", "when": "it is as expensive as I can afford", "score": 10 },
+    { "id": "curve-shift", "note": "spend as much ink as I can", "do": "shift", "when": "it is as expensive as I can afford", "score": 10 },
+    { "id": "ink-big", "note": "ink the big cards I can't cast yet", "do": "ink", "when": ["it costs 6 or more"], "score": 8 },
+    { "id": "ink-top", "note": "ink my most expensive card when I have little ink", "do": "ink", "when": ["it is my most expensive card in hand", "my ink is below 4"], "score": 3 },
+    { "id": "ink-enough", "note": "stop inking once I have plenty", "do": "ink", "when": "my ink is 8 or more", "score": -45 },
+    { "id": "quest-safe", "note": "quest with characters that can't be hit back", "do": "quest", "when": "the character is safe from challenges", "score": 20 },
+    { "id": "quest-win", "note": "win the game", "do": "quest", "when": "this quest wins the game", "score": 200 },
+    { "id": "fight-kill", "note": "banish their character", "do": "challenge", "when": "the challenge banishes their character", "score": 35 },
+    { "id": "fight-survive", "note": "and live to tell about it", "do": "challenge", "when": ["the challenge banishes their character", "my character survives the challenge"], "score": 20 },
+    { "id": "fight-lore", "note": "their lore-makers are the best targets", "do": "challenge", "when": ["the challenge banishes their character", "their character has 2 or more lore"], "score": 10 }
+  ]
+}

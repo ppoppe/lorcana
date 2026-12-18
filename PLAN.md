@@ -1,8 +1,8 @@
 # Project Plan — Lorcana Sim & iPad Trainer
 
 ## Next Up
-- Phase 1 complete (1.8 done). Next: Phase 2, 2.1 pluggable `Strategy` interface.
-- Known approximations: Lenny's "once per turn" = only while exerted; Strange Things = two optional picks; challenge triggers resolve after damage; Reckless must-challenge not enforced.
+- 2.1 and 2.2 done: `Strategy` interface, JSON `StrategyDef` rules language (`CONDITIONS` vocabulary in `strategy.ts`), `RandomBot`, and three JSON bots in `data/strategies/` (tempo-quest, board-control, aggressive). Next: 2.3 Monte Carlo CLI in `packages/sim` (use `playGame`; partial mulligans are not in `legalActions`, so logging them needs the logger to record the action itself).
+- Strategy editing by the user's son is deferred until after Phase 3. Known approximations: Lenny "once per turn" only while exerted; Strange Things = two optional picks; challenge triggers resolve after damage; Reckless not enforced.
 
 ---
 
@@ -27,8 +27,8 @@
 - [x] **1.8 Rules Unit Test Suite:** Write comprehensive Vitest tests covering mulligan, wet ink, keywords, songs, locations, deck validation, and starter deck legality.
 
 ## Phase 2: Strategy Bots & Monte Carlo Runner (`packages/engine` + `packages/sim`)
-- [ ] **2.1 Pluggable `Strategy` Interface:** Define `chooseMulligan(hand, state)` and `evaluateActions(state, legalActions) -> ScoredAction[]`.
-- [ ] **2.2 Baseline Heuristic Bots:** Implement `RandomBot`, `TempoQuestBot` (prioritizes curve + safe questing), and `BoardControlBot` (prioritizes favorable challenges + removal).
+- [x] **2.1 Pluggable `Strategy` Interface:** Define `chooseMulligan(hand, state)` and `evaluateActions(state, legalActions) -> ScoredAction[]`.
+- [x] **2.2 Baseline Heuristic Bots:** Implement `RandomBot`, `TempoQuestBot` (prioritizes curve + safe questing), and `BoardControlBot` (prioritizes favorable challenges + removal).
 - [ ] **2.3 Multi-Threaded Monte Carlo CLI:** Build `packages/sim` using Node `worker_threads` to run $N$ games (50/50 play/draw split) and report win %, average victory turn, lore differential, and ink-screw rate.
 
 ## Phase 3: iPad PWA & Deck Builder (`packages/web`)

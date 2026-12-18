@@ -1,0 +1,14 @@
+{
+  "name": "aggressive",
+  "description": "Races for lore. Quests with everything, ignores danger, and fights whenever it trades evenly.",
+  "extends": "tempo-quest",
+  "base": { "quest": 45, "challenge": 0 },
+  "mulliganKeepCost": 3,
+  "rules": [
+    { "id": "quest-safe", "note": "danger doesn't matter", "do": "quest", "when": "the character is safe from challenges", "score": 0 },
+    { "id": "quest-lore", "note": "high-lore characters quest first", "do": "quest", "when": "the character has 2 or more lore", "score": 10 },
+    { "id": "fight-kill", "note": "trade whenever it kills something", "do": "challenge", "when": "the challenge banishes their character", "score": 40 },
+    { "id": "rush", "note": "rush is free damage", "do": "play-character", "when": "it has Rush", "score": 10 },
+    { "id": "behind", "note": "when behind, get on the board", "do": "play-character", "when": "I am behind on lore", "score": 5 }
+  ]
+}

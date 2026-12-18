@@ -1,0 +1,14 @@
+{
+  "name": "board-control",
+  "description": "Defensive. Fight to clear their characters first, and only quest with characters that are safe.",
+  "extends": "tempo-quest",
+  "base": { "quest": 15, "challenge": 5 },
+  "mulliganKeepCost": 4,
+  "rules": [
+    { "id": "quest-safe", "note": "only quest when safe", "do": "quest", "when": "the character is safe from challenges", "score": 35 },
+    { "id": "fight-kill", "note": "banish their character", "do": "challenge", "when": "the challenge banishes their character", "score": 45 },
+    { "id": "fight-survive", "note": "and live to tell about it", "do": "challenge", "when": ["the challenge banishes their character", "my character survives the challenge"], "score": 30 },
+    { "id": "fight-location", "note": "leave locations alone unless it's free", "do": "challenge", "when": "the target is a location", "score": -20 },
+    { "id": "keep-guards", "note": "bodyguards are worth playing", "do": "play-character", "when": "it has Bodyguard", "score": 10 }
+  ]
+}
