@@ -89,6 +89,8 @@ function summarizePending(state: GameState, pend: PendingChoice): PendingSummary
       return { kind: pend.kind, cards: state.players[pend.deckOwner ?? pend.player].deck.slice(0, pend.n).map(withUid) };
     case "reveal":
       return { kind: pend.kind, cards: state.players[pend.target].hand.map(withUid) };
+    case "nameCard":
+      return { kind: "target", cards: state.players[pend.player].deck.filter((c) => pend.options.includes(c.uid)).map(withUid) };
     case "target":
       return {
         kind: pend.kind, source: inPlay(pend.sourceUid)?.defId,

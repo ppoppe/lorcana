@@ -36,6 +36,8 @@ export const expansion8Cards: CardDefinition[] = [
   ch("Donald Duck - Perfect Gentleman", "Emerald", undefined, 4, true, ["Floodborn", "Ally"], [2, 5, 2],
     [ability("ALLOW ME", { kind: "StartOfTurn" }, { effectId: "draw", params: { n: 1 }, optional: true }, { effectId: "drawOpponent", params: { n: 1 }, optional: true, askOpponent: true })],
     [shift(3)]),
+  ch("Merlin - Clever Clairvoyant", "Amethyst", "Sapphire", 1, true, ["Storyborn", "Mentor", "Sorcerer"], [0, 1, 1],
+    [ability("PRESTIDIGITONIUM", onQuest(), { effectId: "nameReveal" })]),
   // --- Cards in the inkwell ---
   action({ fullName: "Falling Down the Rabbit Hole", ink: "Sapphire", cost: 4, inkable: false, abilities: [ability("Falling Down the Rabbit Hole", onPlay(),
     { effectId: "toInkwell", params: { exerted: true }, target: ownChar },

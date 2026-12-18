@@ -267,6 +267,8 @@ function pendingActions(pend: PendingChoice): Action[] {
       return [{ type: "CONFIRM", accept: true }, { type: "CONFIRM", accept: false }];
     case "reveal":
       return [{ type: "CONFIRM", accept: true }];
+    case "nameCard":
+      return pend.options.map((uid): Action => ({ type: "RESOLVE_CHOICE", uid }));
     case "order":
       return pend.options.map((entry): Action => ({ type: "ORDER_BAG", entry }));
   }

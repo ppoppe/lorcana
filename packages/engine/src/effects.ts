@@ -99,6 +99,11 @@ registerEffect("lookTopPick", (s, c) => {
     ...(owner !== c.player ? { deckOwner: owner } : {}), ...(c.params.to ? { to: c.params.to } : {}), ...(c.params.groups ? { slots: c.params.groups } : {}),
   };
 });
+registerEffect("nameReveal", (s, c) => {
+  const seen = new Set<string>();
+  const options = s.players[c.player].deck.filter((x) => !seen.has(x.defId) && seen.add(x.defId)).map((x) => x.uid);
+  if (options.length) s.pending = { kind: "nameCard", player: c.player, sourceUid: c.sourceUid, options };
+});
 registerEffect("revealHand", (s, c) => { s.pending = { kind: "reveal", player: c.player, sourceUid: c.sourceUid, target: otherPlayer(c.player) }; });
 registerEffect("discardToBottom", (s, c) => { for (const uid of c.targets) if (findCard(s, uid)?.zone === "discard") moveCard(s, uid, "deck", "bottom"); });
 registerEffect("millDeck", (s, c) => {

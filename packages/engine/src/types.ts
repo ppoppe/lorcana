@@ -160,6 +160,7 @@ export interface EffectParamsMap {
    * one per group. `to`: where taken cards go (hand, inkwell exerted, or stay on top). `rest`: what happens to the others (default: bottom).
    */
   lookTopPick: { n: number; take: CardFilter[]; groups?: CardFilter[]; to?: "hand" | "inkwell" | "top"; rest?: "bottom" | "top" | "shuffle"; deck?: "self" | "opponent" };
+  nameReveal: undefined; // name a card from your deck, then reveal your top card: if it is that card it goes into your inkwell exerted (Merlin)
   revealHand: undefined; // the controller looks at an opponent's hand
   discardToBottom: undefined; // the chosen card in a discard goes to the bottom of its owner's deck
   millDeck: { n: number; who: "self" | "opponent" }; // the top n cards of that deck go to its discard
@@ -292,6 +293,7 @@ export interface PlayerState {
 /** A decision the named player must answer before resolution continues. */
 export type PendingChoice =
   | { kind: "pickFromTop"; player: 0 | 1; sourceUid: number; n: number; options: number[]; keep?: boolean; deckOwner?: 0 | 1; slots?: CardFilter[]; to?: "hand" | "inkwell" | "top"; rest?: "bottom" | "top" | "shuffle" }
+  | { kind: "nameCard"; player: 0 | 1; sourceUid: number; options: number[] } // one card per distinct name in your deck; the chosen card's name is "named"
   | { kind: "reveal"; player: 0 | 1; sourceUid: number; target: 0 | 1 } // the player looks at `target`'s hand, then continues // top n of deck; take one option or none
   | { kind: "target"; player: 0 | 1; sourceUid: number; options: number[] }
   | { kind: "confirm"; player: 0 | 1; sourceUid: number; name: string } // "you may"

@@ -162,4 +162,14 @@ describe("expansion batch 8 (reveal, deck peeks, alternate play, recycling)", ()
     };
     expect(run()).toBe(run());
   });
+  test("Merlin: naming the top card puts it into the inkwell exerted", () => {
+    let s = game();
+    const m = put(s, "merlin-clever-clairvoyant", "play");
+    const top = s.players[0].deck[0]!;
+    s = reduce(s, { type: "QUEST", uid: m.uid });
+    expect(s.pending?.kind).toBe("nameCard");
+    s = reduce(s, { type: "RESOLVE_CHOICE", uid: top.uid });
+    expect(s.pending).toBeNull();
+    expect(s.players[0].inkwell.some((c) => c.uid === top.uid && c.exerted)).toBe(true);
+  });
 });

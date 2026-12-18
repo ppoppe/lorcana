@@ -123,6 +123,18 @@ export function PendingModal({ game, pend }: { game: GameView; pend: PendingChoi
         </Modal>
       );
     }
+    case "nameCard": {
+      const cards = s.players[pend.player].deck.filter((c) => pend.options.includes(c.uid));
+      return (
+        <Modal>
+          <div className="withcard"><SourceCard state={s} uid={pend.sourceUid} w={190} /><div>
+          <h3>Name a card</h3><p>{src(pend.sourceUid)}: pick any card in your deck. If your top card is that card, it goes into your inkwell.</p>
+          <div className="pickrow wrap">{cards.map((c) => <CardView key={c.uid} defId={c.defId} size={9} cls="can" onTap={() => game.act({ type: "RESOLVE_CHOICE", uid: c.uid })} />)}</div>
+          {cancel && <div className="row">{cancel}</div>}
+          </div></div>
+        </Modal>
+      );
+    }
     case "reveal": {
       const hand = s.players[pend.target].hand;
       return (

@@ -206,6 +206,16 @@ export function answerPending(state: GameState, action: Action): void {
   if (!pend) throw new Error("No pending choice");
   const f = state.frames[state.frames.length - 1];
   switch (pend.kind) {
+    case "nameCard": {
+      if (action.type !== "RESOLVE_CHOICE" || action.uid === undefined || !pend.options.includes(action.uid)) throw new Error("Name a card");
+      const named = state.players[pend.player].deck.find((x) => x.uid === action.uid)?.defId;
+      const top = state.players[pend.player].deck[0];
+      if (top && top.defId === named && moveCard(state, top.uid, "inkwell")) {
+        const placed = state.players[pend.player].inkwell.find((x) => x.uid === top.uid);
+        if (placed) placed.exerted = true;
+      }
+      break;
+    }
     case "reveal": {
       if (action.type !== "CONFIRM") throw new Error("Press OK when you have looked");
       break;
