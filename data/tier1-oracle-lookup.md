@@ -1,0 +1,48 @@
+# Tier 1 oracle lookup (PLAN 1.6) — verified against lorcana-oracle
+
+Symbols: ¤ strength, ⛉ willpower, ◊ lore, ⬡ ink. Stats = cost, str/will/lore. "set" = oracle set with the printing.
+
+## Not in oracle (need user lookup)
+Julieta Madrigal - Caring Baker; The Queen - Evil Ruler; Buzz Lightyear - Space Ranger; Mr. Incredible - Bob Parr; Mickey Mouse - Experienced Traveler.
+(Set 12 in the oracle is a 206-card preview; these may be absent from it, or from other sets.)
+
+## A. Ready now: vanilla or already-supported keywords (12)
+| Card | Ink | Stats | Classifications | Text | Set |
+|---|---|---|---|---|---|
+| Peter Pan - Searching Far and Wide | Emerald | 3, 3/3/2 | Dreamborn Hero | — | 12 |
+| Happy - Joyful Adventurer | Amethyst | 2, 3/3/1 | Storyborn Ally SevenDwarfs | — | 12 |
+| Winnie the Pooh - Hunny Wizard | Amethyst | 5, 5/5/2 | Dreamborn Hero Sorcerer (+Hunny in set 9) | — | 2, 9 |
+| Negaduck - Evil Doppelganger | Ruby | 2, 4/2/1 | Storyborn Super Villain | — | 11 |
+| Hamish, Hubert & Harris - Troublemaking Triplets | Emerald | 3, 3/3/1 | Storyborn Ally Prince | Evasive | 12 |
+| Tod - Nimble Fox | Emerald | 5, 5/4/2 | Storyborn Hero | Evasive | 12 |
+| Frozone - Super Slick | Amethyst | 2, 2/2/1 | Storyborn Super Hero | Evasive | 12 |
+| Merida - Defiant Daughter | Emerald | 2, 2/3/1 | Storyborn Hero Princess | Ward | 12 |
+| Agustin Madrigal - Exceptionally Kind | Amber | 4, 3/6/1 | Dreamborn Mentor Madrigal | Support | 12 |
+| Dash Parr - Super Speedy | Ruby | 5, 6/5/1 | Storyborn Super Hero | Rush | 12 |
+| Elinor - Bespelled Queen | Amethyst | 4, 3/4/2 | Storyborn Queen | Challenger +2 | 12 |
+| Rabbit - Fed Up | Amethyst | 3, 1/4/2 | Storyborn Ally | Challenger +3 | 11 |
+
+## B. Need new engine features (15)
+| Card | Ink | Stats | Classifications | Text | Needs |
+|---|---|---|---|---|---|
+| LeFou - Instigator (set 1/9) | Ruby | 2, 2/2/1 | Dreamborn Ally | On play: ready chosen character; they can't quest this turn | ready + "can't quest this turn" flag |
+| Goofy - Marley's Clumsy Spirit (11) | Ruby | 5, 5/5/2 | Storyborn Ally Ghost | Same as LeFou | same |
+| Daisy Duck - Trendy Traveler (12) | Ruby | 3, 3/3/1 | Dreamborn Ally | Quests, if you played a character this turn: may ready another chosen character; they can't quest this turn | played-this-turn tracking, optional choice, ready+can't quest |
+| Pluto - Vigilant Traveler (12) | Amber | 2, 1/4/1 | Dreamborn Ally | Quests, if you played another character this turn: chosen opposing character gets -1 ¤ until start of your next turn | played-this-turn, duration-based stat mods |
+| Donald Duck - Distracted Traveler (12) | Emerald | 5, 3/6/2 | Dreamborn Ally | Quests, if you played another character this turn: each opponent chooses and discards a card | played-this-turn, opponent discard choice |
+| Mirage - Super Recruiter (12) | Amethyst | 4, 3/3/1 | Storyborn Ally | On play, if you have a Super or Hero in play: may draw | conditional + optional ("may") choice |
+| Chip - Team Player (12) | Amber | 6, 2/7/2 | Dreamborn Hero | On play, if another character with ⛉ 4+ in play: may draw | same + willpower condition |
+| Sneezy - Startlingly Loud (12) | Amethyst | 3, 3/4/1 | Storyborn Ally SevenDwarfs | On play: chosen character gets +1 ◊ this turn | temporary lore bonus |
+| Sleepy - Deep Sleeper (12) | Amethyst | 1, 1/2/1 | Storyborn Ally SevenDwarfs | When banished, if Seven Dwarfs or Princess in play: may draw | OnBanished trigger + condition |
+| Will o' the Wisp - Forest Spirit (12) | Amethyst | 1, 0/3/1 | Storyborn | When banished in a challenge: may return to hand | OnBanished "in challenge" |
+| Bo Peep - Caring Shepherd (12) | Amber | 3, 2/3/2 | Storyborn Ally Toy | Your characters named Woody gain Bodyguard | static grant |
+| Bullseye - Loyal Horse (12) | Amber | 3, 4/3/1 | Storyborn Ally Toy | If you have Woody or Jessie in play, pay 1 less | static cost reduction |
+| RC - Remote-Controlled Car (12) | Emerald | 1, 3/2/2 | Storyborn Ally Toy Racer | Can't quest or challenge unless you pay 1 ⬡ each time | extra cost on quest/challenge |
+| Lord MacGuffin - Clever Swordsman (12) | Emerald | 5, 6/4/2 | Storyborn Ally | May enter play exerted to deal 3 damage to chosen damaged character | enter-exerted option + conditional effect |
+| Violet Parr - Learning New Powers (12) | Amethyst | 3, 4/2/1 | Storyborn Super Hero | Evasive. On play: may move 1 damage from chosen character to chosen opposing character | two-target choice |
+
+## C. Done in pilot
+Woody - Waiting for a Friend, Woody - Leader of the Toys.
+
+## Not needed for Tier 1
+Shift, Reckless, Resist (only appear on Tier 2+/other cards).
