@@ -1,7 +1,7 @@
 # Project Plan — Lorcana Sim & iPad Trainer
 
 ## Next Up
-- Item 1.5: validateDeck() + JSONL decision logger. Not yet in engine: Reckless, Resist, Shift, OnBanished/OnChallenge triggers, Static abilities (add when a Tier 1 card needs them). Then 1.6 pilot via lorcana-oracle.
+- Item 1.6 pilot: look up 2-3 Tier 1 cards via lorcana-oracle (e.g. Woody - Waiting for a Friend, Woody - Leader of the Toys), register them, prove they play end-to-end; then the rest of Tier 1. Not yet in engine: Reckless, Resist, Shift, OnBanished/OnChallenge triggers, Static abilities.
 
 ---
 
@@ -10,7 +10,7 @@
 - [x] **1.2 Core Types & State:** Define flat JSON-serializable `CardDefinition`, `CardInstance`, `PlayerState`, `GameState`, and discriminated union `Action` (`INK_CARD`, `PLAY_CARD`, `QUEST`, `CHALLENGE`, `SING_SONG`, `MOVE_TO_LOCATION`, `USE_ABILITY`, `PASS_TURN`).
 - [x] **1.3 Turn Loop & Core Rules:** Implement setup (60-card shuffle, 7-card draw, one-time mulligan), Ready/Set/Draw phases, 1-ink-per-turn inkwell, wet vs. dry ink check, questing to 20 lore, challenging & damage persistence, and banishment.
 - [x] **1.4 Core Keywords & Card Types:** Support *Rush*, *Evasive*, *Ward*, *Bodyguard*, *Support*, *Challenger*, *Singer*, plus `Action`, `Song`, `Item`, and `Location` mechanics.
-- [ ] **1.5 Deck Validator & Telemetry Logger:** Implement `validateDeck()` (min 60 cards, max 2 ink colors, max 4 copies per full card name) and JSONL decision snapshot recording `(stateSummary, legalActions, chosenIndex)`.
+- [x] **1.5 Deck Validator & Telemetry Logger:** Implement `validateDeck()` (min 60 cards, max 2 ink colors, max 4 copies per full card name) and JSONL decision snapshot recording `(stateSummary, legalActions, chosenIndex)`.
 - [ ] **1.6 Starter Decks — Tier 1 (Core Curve & Keywords):** Look up exact stats/abilities and implement the core characters from both *Wilds Unknown* decks:
   - *Amber/Emerald ("Playful Teamwork"):* Woody - Waiting for a Friend, Julieta Madrigal - Caring Baker, The Queen - Evil Ruler, RC - Remote-Controlled Car, Buzz Lightyear - Space Ranger, Merida - Defiant Daughter, Pluto - Vigilant Traveler, Bo Peep - Caring Shepherd, Bullseye - Loyal Horse, Hamish, Hubert & Harris - Troublemaking Triplets, Peter Pan - Searching Far and Wide, Agustin Madrigal - Exceptionally Kind, Woody - Leader of the Toys, Donald Duck - Distracted Traveler, Lord MacGuffin - Clever Swordsman, Tod - Nimble Fox, Chip - Team Player.
   - *Amethyst/Ruby ("Daring Heroics"):* Mr. Incredible - Bob Parr, Sleepy - Deep Sleeper, Will o' the Wisp - Forest Spirit, Frozone - Super Slick, Happy - Joyful Adventurer, LeFou - Instigator, Negaduck - Evil Doppelganger, Daisy Duck - Trendy Traveler, Mickey Mouse - Experienced Traveler, Rabbit - Fed Up, Sneezy - Startlingly Loud, Violet Parr - Learning New Powers, Elinor - Bespelled Queen, Mirage - Super Recruiter, Dash Parr - Super Speedy, Goofy - Marley's Clumsy Spirit, Winnie the Pooh - Hunny Wizard.
