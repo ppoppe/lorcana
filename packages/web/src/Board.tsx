@@ -4,11 +4,11 @@ import { LORE_TO_WIN, getCard, other } from "../../engine/src/index";
 import type { Action, CardInstance } from "../../engine/src/index";
 import { bots } from "./data";
 import { CardView } from "./CardView";
-import { describeAction } from "./game";
+import { cardName, describeAction } from "./game";
 import type { Game } from "./game";
 import { optionsFor, sourceUid, whyCantChallenge, whyNot } from "./moves";
 import type { Option } from "./moves";
-import { BotInfoModal, ConfirmModal, InspectModal, Modal, PendingModal, PileModal } from "./Overlays";
+import { BotInfoModal, ConfirmModal, InspectModal, Modal, PendingModal, PileModal, SourceCard } from "./Overlays";
 import type { Inspected } from "./Overlays";
 
 export const STAGE_W = 1180, STAGE_H = 820;
@@ -229,7 +229,7 @@ export function Board({ game, viewer, onMenu }: { game: Game; viewer: 0 | 1; onM
       {drag && (() => { const c = me.hand.find((x) => x.uid === drag.uid) ?? me.play.find((x) => x.uid === drag.uid); return c ? <div className="dragghost" style={{ left: drag.x, top: drag.y }}><CardView defId={c.defId} inst={c} state={s} size={11} /></div> : null; })()}
       {toast && <div className="toast">{toast}</div>}
       {targeting && !pend && <div className="banner"><span>{targeting.prompt} tap a red target</span><button className="cancel" onClick={() => setTargeting(null)}>Cancel</button></div>}
-      {pendMap && <div className="banner"><span>Choose a card to target</span></div>}
+      {pendMap && pend?.kind === "target" && <><div className="banner"><span>{cardName(s, pend.sourceUid)}: choose a target</span></div><div className="srcpanel"><SourceCard state={s} uid={pend.sourceUid} w={200} /></div></>}
 
       {selCard && sheetPos && selOptions.length > 0 && (
         <div className={`sheet ${sheetPos.below ? "below" : ""}`} style={{ left: sheetPos.x, top: sheetPos.y, transform: `translate(-50%, ${sheetPos.below ? "14px" : "calc(-100% - 14px)"})` }}>

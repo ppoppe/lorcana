@@ -113,3 +113,8 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 .locimg{position:absolute;left:50%;top:50%;width:7.8em;height:10.8em;transform:translate(-50%,-50%) rotate(90deg);background-size:cover;background-position:center}
 .locfull{position:relative;width:420px;height:300px;border-radius:14px;overflow:hidden;box-shadow:0 8px 30px #000a}
 .locfull img{position:absolute;left:50%;top:50%;width:300px;height:420px;transform:translate(-50%,-50%) rotate(90deg)}
+
+.withcard{display:flex;gap:22px;align-items:center;text-align:left}.withcard h3,.withcard p{text-align:left}
+.srcpanel{position:absolute;left:18px;top:300px;z-index:22;pointer-events:none}
+.srccard{flex:none}
+.opt.tall{height:auto;padding:8px 18px 8px 8px;justify-content:flex-start}

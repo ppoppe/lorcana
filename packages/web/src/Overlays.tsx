@@ -26,20 +26,35 @@ export function ConfirmModal({ title, text, yes, no, onYes, onNo }: { title: str
   );
 }
 
+/** A card shown large: the real image when there is one (locations turned to read normally), else the CSS card. `w` = width in px for portrait cards. */
+export function BigCard({ defId, inst, state, w = 300 }: { defId: string; inst?: CardInstance; state: GameState; w?: number }) {
+  const [img, setImg] = useState(true);
+  const def = getCard(defId);
+  if (!img) return <CardView defId={defId} inst={inst} state={state} size={w / 9.4} />;
+  const src = cardImageUrl(defId);
+  if (def.type === "Location") {
+    const lw = w * 1.4, lh = w; // landscape box; the portrait image inside is turned 90 degrees
+    return <div className="locfull" style={{ width: lw, height: lh }}><img src={src} alt={def.fullName} draggable={false} style={{ width: lh, height: lw }} onError={() => setImg(false)} /></div>;
+  }
+  return <img className="fullcard" style={{ width: w }} src={src} alt={def.fullName} draggable={false} onError={() => setImg(false)} />;
+}
+
 export function InspectModal({ item, state, onClose }: { item: Inspected; state: GameState; onClose: () => void }) {
   const info = rulesText(item.defId, state, item.inst);
-  const [img, setImg] = useState(true);
   return (
     <Modal onClose={onClose}>
       <div className="inspect">
-        {img ? (getCard(item.defId).type === "Location"
-          ? <div className="locfull"><img src={cardImageUrl(item.defId)} alt={info.title} draggable={false} onError={() => setImg(false)} /></div>
-          : <img className="fullcard" src={cardImageUrl(item.defId)} alt={info.title} draggable={false} onError={() => setImg(false)} />)
-          : <CardView defId={item.defId} inst={item.inst} state={state} size={32} />}
+        <BigCard defId={item.defId} inst={item.inst} state={state} w={getCard(item.defId).type === "Location" ? 300 : 300} />
         <div className="rules"><b>{info.title}</b>{info.lines.map((l, i) => <div key={i}>{l}</div>)}<div className="faint">Tap anywhere to close</div></div>
       </div>
     </Modal>
   );
+}
+
+/** The card that is asking the player something, so its rules can be read without remembering them. */
+export function SourceCard({ state, uid, w = 230 }: { state: GameState; uid: number; w?: number }) {
+  const f = findCard(state, uid);
+  return f ? <div className="srccard"><BigCard defId={f.card.defId} inst={f.card} state={state} w={w} /></div> : null;
 }
 
 export function BotInfoModal({ botId, onClose }: { botId: string; onClose: () => void }) {
@@ -74,20 +89,25 @@ export function PendingModal({ game, pend }: { game: Game; pend: PendingChoice }
     case "confirm":
       return (
         <Modal>
-          <h3>{src(pend.sourceUid)}</h3><p>{pend.name}: do you want to?</p>
-          <div className="row"><button className="opt" onClick={() => game.act({ type: "CONFIRM", accept: true })}>Yes</button><button className="opt alt" onClick={() => game.act({ type: "CONFIRM", accept: false })}>No thanks</button></div>
+          <div className="withcard">
+            <SourceCard state={s} uid={pend.sourceUid} />
+            <div><h3>{src(pend.sourceUid)}</h3><p>{pend.name}: do you want to use it? (Read the card to see what it does.)</p>
+              <div className="row"><button className="opt" onClick={() => game.act({ type: "CONFIRM", accept: true })}>Yes</button><button className="opt alt" onClick={() => game.act({ type: "CONFIRM", accept: false })}>No thanks</button></div></div>
+          </div>
         </Modal>
       );
     case "pickFromTop": {
       const top = s.players[pend.player].deck.slice(0, pend.n);
       return (
         <Modal>
+          <div className="withcard"><SourceCard state={s} uid={pend.sourceUid} w={190} /><div>
           <h3>Look at the top {pend.n} cards</h3><p>{src(pend.sourceUid)}: take one of the highlighted cards, or none.</p>
           <div className="pickrow">{top.map((c) => (
             <CardView key={c.uid} defId={c.defId} size={11} cls={pend.options.includes(c.uid) ? "can" : "dis"}
               onTap={pend.options.includes(c.uid) ? () => game.act({ type: "RESOLVE_CHOICE", uid: c.uid }) : undefined} />
           ))}</div>
           <div className="row"><button className="opt alt" onClick={() => game.act({ type: "RESOLVE_CHOICE" })}>Take nothing</button></div>
+          </div></div>
         </Modal>
       );
     }
@@ -95,10 +115,12 @@ export function PendingModal({ game, pend }: { game: Game; pend: PendingChoice }
       const cards = pend.options.map((uid) => findCard(s, uid)).filter((f) => f !== undefined);
       return (
         <Modal>
+          <div className="withcard"><SourceCard state={s} uid={pend.sourceUid} w={190} /><div>
           <h3>Choose a card</h3><p>{src(pend.sourceUid)}</p>
           <div className="pickrow wrap">{cards.map((f) => (
             <CardView key={f.card.uid} defId={f.card.defId} inst={f.card} state={s} size={11} cls="can" onTap={() => game.act({ type: "RESOLVE_CHOICE", uid: f.card.uid })} />
           ))}</div>
+          </div></div>
         </Modal>
       );
     }
@@ -108,7 +130,7 @@ export function PendingModal({ game, pend }: { game: Game; pend: PendingChoice }
         <Modal>
           <h3>Several abilities triggered</h3><p>Choose which resolves first.</p>
           <div className="row col">{entries.map((e, i) => (
-            <button key={e.id} className="opt" onClick={() => game.act({ type: "ORDER_BAG", entry: e.id })}>{getCard(e.defId).name} · {e.name}<span className="pill">{i + 1}</span></button>
+            <button key={e.id} className="opt tall" onClick={() => game.act({ type: "ORDER_BAG", entry: e.id })}><SourceCard state={s} uid={e.sourceUid} w={90} />{getCard(e.defId).name} · {e.name}<span className="pill">{i + 1}</span></button>
           ))}</div>
         </Modal>
       );
