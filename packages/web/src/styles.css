@@ -120,3 +120,5 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 .opt.tall{height:auto;padding:8px 18px 8px 8px;justify-content:flex-start}
 .opt.cancelbtn{background:#3a2a2a;font-weight:500;font-size:13px;height:38px}
 .row.col .opt.cancelbtn{align-self:center}
+.bigfallback{display:flex;flex-direction:column;align-items:center;gap:12px}
+.cardtext{background:#141d2b;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.45;text-align:left}.cardtext p{margin:0 0 6px;color:#cfd8e6}

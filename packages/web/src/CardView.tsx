@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import type { CSSProperties, PointerEvent as PointerEvent$, ReactNode } from "react";
 import { abilitiesOf, getCard, keywordsOf, lore, strength, willpower } from "../../engine/src/index";
 import type { CardInstance, GameState, Keyword } from "../../engine/src/index";
+import { cardText } from "./data";
 
 export const cardImageUrl = (id: string): string => `${import.meta.env.BASE_URL}cards/${id}.webp`;
 const TYPE_EMOJI: Record<string, string> = { Character: "🎭", Action: "⚡", Song: "🎵", Item: "🔧", Location: "🏰" };
@@ -94,8 +95,10 @@ export function rulesText(defId: string, state?: GameState, inst?: CardInstance)
   const lines: string[] = [];
   lines.push([def.type, `${def.cost} ink`, def.inkable ? "inkable" : "not inkable", def.classifications.join(" · ")].filter(Boolean).join(" · "));
   if (def.strength !== undefined) lines.push(`${def.strength} strength · ${def.willpower ?? 0} willpower · ${def.lore ?? 0} lore`);
-  for (const k of state && inst ? keywordsOf(state, inst) : def.keywords) lines.push(kwText(k));
+  if (!cardText[defId]) for (const k of state && inst ? keywordsOf(state, inst) : def.keywords) lines.push(kwText(k));
   const kind: Record<string, string> = { On: "triggered", Static: "static", Activated: "activated", StartOfTurn: "start of turn", EndOfTurn: "end of turn" };
-  for (const a of state && inst ? abilitiesOf(state, inst) : def.abilities) lines.push(`${a.name} (${kind[a.trigger.kind] ?? a.trigger.kind})`);
+  const text = cardText[defId];
+  if (text) lines.push(...text); // the real rules text, when it was fetched
+  else for (const a of state && inst ? abilitiesOf(state, inst) : def.abilities) lines.push(`${a.name} (${kind[a.trigger.kind] ?? a.trigger.kind})`);
   return { title: def.fullName, lines };
 }

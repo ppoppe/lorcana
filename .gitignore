@@ -3,3 +3,4 @@ dist
 *.log
 .DS_Store
 packages/web/public/cards/
+packages/web/src/generated/

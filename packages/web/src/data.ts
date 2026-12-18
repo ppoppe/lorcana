@@ -33,3 +33,7 @@ export function makeBot(id: string, seed: number): Strategy {
 
 /** The strategy behind Bot Hint: the chosen bot, or the first scripted one if that bot is Random. */
 export const hintBotId = (botId: string): string => (library[botId] ? botId : Object.keys(library)[0] ?? "random");
+
+/** Rules text per card id, fetched at build time into generated/cardtext.json (absent or partial is fine). */
+const textFiles = import.meta.glob<Record<string, string[]>>("./generated/cardtext.json", { eager: true, import: "default" });
+export const cardText: Record<string, string[]> = Object.values(textFiles)[0] ?? {};

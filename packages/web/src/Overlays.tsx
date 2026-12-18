@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { findCard, getCard } from "../../engine/src/index";
 import type { CardInstance, GameState, PendingChoice } from "../../engine/src/index";
-import { bots } from "./data";
+import { bots, cardText } from "./data";
 import { CardView, cardImageUrl, rulesText } from "./CardView";
 import type { Game } from "./game";
 import { cardName } from "./game";
@@ -27,10 +27,18 @@ export function ConfirmModal({ title, text, yes, no, onYes, onNo }: { title: str
 }
 
 /** A card shown large: the real image when there is one (locations turned to read normally), else the CSS card. `w` = width in px for portrait cards. */
-export function BigCard({ defId, inst, state, w = 300 }: { defId: string; inst?: CardInstance; state: GameState; w?: number }) {
+export function BigCard({ defId, inst, state, w = 300, showText = true }: { defId: string; inst?: CardInstance; state: GameState; w?: number; showText?: boolean }) {
   const [img, setImg] = useState(true);
   const def = getCard(defId);
-  if (!img) return <CardView defId={defId} inst={inst} state={state} size={w / 9.4} />;
+  if (!img) {
+    const text = showText ? cardText[defId] : undefined;
+    return (
+      <div className="bigfallback" style={{ width: w }}>
+        <CardView defId={defId} inst={inst} state={state} size={w / 9.4} />
+        {text && <div className="cardtext">{text.map((t, i) => <p key={i}>{t}</p>)}</div>}
+      </div>
+    );
+  }
   const src = cardImageUrl(defId);
   if (def.type === "Location") {
     const lw = w * 1.4, lh = w; // landscape box; the portrait image inside is turned 90 degrees
@@ -44,7 +52,7 @@ export function InspectModal({ item, state, onClose }: { item: Inspected; state:
   return (
     <Modal onClose={onClose}>
       <div className="inspect">
-        <BigCard defId={item.defId} inst={item.inst} state={state} w={getCard(item.defId).type === "Location" ? 300 : 300} />
+        <BigCard defId={item.defId} inst={item.inst} state={state} w={300} showText={false} />
         <div className="rules"><b>{info.title}</b>{info.lines.map((l, i) => <div key={i}>{l}</div>)}<div className="faint">Tap anywhere to close</div></div>
       </div>
     </Modal>
