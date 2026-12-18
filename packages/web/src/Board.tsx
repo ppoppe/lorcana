@@ -16,9 +16,9 @@ export const STAGE_W = 1180, STAGE_H = 820;
 interface Targeting { prompt: string; map: Map<number, Action> }
 type Modal = null | { kind: "pass" } | { kind: "menu" } | { kind: "leave" } | { kind: "bot" } | { kind: "pile"; seat: 0 | 1 };
 
-/** Font size (px) that makes a row of cards fit the play area; exerted cards take extra width. */
+/** Font size (px) that makes a row of cards fit the play area; */
 function rowFont(cards: CardInstance[]): number {
-  const em = cards.reduce((t, c) => t + 7.8 + (c.exerted ? 3.8 : 1), 0);
+  const em = cards.reduce((t) => t + 7.8 + 1, 0);
   return Math.max(6.5, Math.min(10, 950 / Math.max(em, 1)));
 }
 
@@ -40,6 +40,7 @@ export function Board({ game, viewer, onMenu }: { game: Game; viewer: 0 | 1; onM
   const [hintsEnabled, setHintsEnabled] = useState(() => localStorage.getItem("lorcana.hints") === "1"); // off by default: cleaner board
   const setHints = (on: boolean): void => { localStorage.setItem("lorcana.hints", on ? "1" : "0"); setHintsEnabled(on); setHintOn(false); };
   const [modal, setModal] = useState<Modal>(null);
+  const [drag, setDrag] = useState<{ uid: number; x: number; y: number } | null>(null); // x, y in stage coordinates
   const [sheetPos, setSheetPos] = useState<{ x: number; y: number; below: boolean } | null>(null);
 
   useEffect(() => { setSel(null); setTargeting(null); }, [version]);
@@ -69,6 +70,47 @@ export function Board({ game, viewer, onMenu }: { game: Game; viewer: 0 | 1; onM
 
   const flash = (msg: string): void => setToast(msg);
 
+  // Drag a card from hand onto the play area / inkwell, or a card onto another card (challenge, shift, sing, move).
+  const startDrag = (uid: number, owner: 0 | 1, x0: number, y0: number): void => {
+    if (!myTurn || pend || targetMap || owner !== viewer || !legal.some((a) => sourceUid(a) === uid) || !stage.current) return;
+    const st = { active: false };
+    const toStage = (e: PointerEvent): { x: number; y: number } => {
+      const r = stage.current?.getBoundingClientRect();
+      const k = r ? r.width / STAGE_W : 1;
+      return { x: (e.clientX - (r?.left ?? 0)) / k, y: (e.clientY - (r?.top ?? 0)) / k };
+    };
+    const off = (): void => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", cancel); };
+    const move = (e: PointerEvent): void => {
+      if (!st.active && Math.hypot(e.clientX - x0, e.clientY - y0) > 10) { st.active = true; setSel(null); }
+      if (st.active) setDrag({ uid, ...toStage(e) });
+    };
+    const up = (e: PointerEvent): void => { off(); if (st.active) { setDrag(null); dropCard(uid, e.clientX, e.clientY); } };
+    const cancel = (): void => { off(); setDrag(null); };
+    window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", cancel);
+  };
+  const dropCard = (uid: number, x: number, y: number): void => {
+    const els = document.elementsFromPoint(x, y);
+    const zone = els.map((e) => e.closest<HTMLElement>("[data-drop]")).find((e) => e)?.dataset.drop;
+    const onCard = els.map((e) => e.closest<HTMLElement>("[data-uid]")).find((e) => e && Number(e.dataset.uid) !== uid);
+    const opts = optionsFor(s, uid, legal);
+    if (onCard) {
+      const t = Number(onCard.dataset.uid);
+      for (const o of opts) { const a = o.targets?.get(t); if (a) { game.act(a); return; } }
+    }
+    const inHand = me.hand.some((c) => c.uid === uid);
+    if (zone && inHand) {
+      const a = legal.find((m) => (zone === "play" ? m.type === "PLAY_CARD" && m.uid === uid && m.shiftOnto === undefined && !m.exerted : m.type === "INK_CARD" && m.uid === uid));
+      if (a) { game.act(a); return; }
+      flash(zone === "ink" ? `Can't ink that: ${opts.find((o) => o.label === "Add to inkwell")?.detail ?? "not now"}` : whyNot(s, uid));
+    }
+  };
+  const dragOpts = drag ? optionsFor(s, drag.uid, legal) : [];
+  const dragTargets = new Set<number>();
+  for (const o of dragOpts) o.targets?.forEach((_a, t) => dragTargets.add(t));
+  const dragInHand = drag ? me.hand.some((c) => c.uid === drag.uid) : false;
+  const dropPlayOk = dragInHand && dragOpts.some((o) => o.action?.type === "PLAY_CARD");
+  const dropInkOk = dragInHand && dragOpts.some((o) => o.action?.type === "INK_CARD");
+
   const tap = (uid: number, owner: 0 | 1): void => {
     if (targetMap) { const a = targetMap.get(uid); if (a) game.act(a); return; }
     if (!myTurn || pend || owner !== viewer) return;
@@ -90,8 +132,10 @@ export function Board({ game, viewer, onMenu }: { game: Game; viewer: 0 | 1; onM
       targetMap?.has(c.uid) ? "tgt" : targetMap && c.uid !== sel ? "dim" : "",
       canAct.has(c.uid) ? "can" : "",
       hintUid === c.uid || hintTarget === c.uid ? "hinted" : "",
+      drag?.uid === c.uid ? "dragging" : "",
+      drag && dragTargets.has(c.uid) ? "tgt" : "",
     ].join(" ");
-    return <CardView key={c.uid} defId={c.defId} inst={c} state={s} cls={cls} size={size} onTap={() => tap(c.uid, owner)} onInspect={() => inspectCard(c)} />;
+    return <CardView key={c.uid} defId={c.defId} inst={c} state={s} cls={cls} size={size} onTap={() => tap(c.uid, owner)} onInspect={() => inspectCard(c)} onDragStart={(x, y) => startDrag(c.uid, owner, x, y)} />;
   };
 
   const playRow = (cards: CardInstance[], owner: 0 | 1): ReactNode => {
@@ -167,8 +211,8 @@ export function Board({ game, viewer, onMenu }: { game: Game; viewer: 0 | 1; onM
       </div>
 
       <div className="mat me">
-        <div className="box play"><span className="lbl">Your play area</span>{playRow(me.play, viewer)}</div>
-        <div className="box ink"><span className="lbl">Your inkwell</span><div className="inkcards">{inkTiles(viewer)}</div>
+        <div className={`box play ${dropPlayOk ? "dropok" : ""}`} data-drop="play"><span className="lbl">Your play area</span>{playRow(me.play, viewer)}</div>
+        <div className={`box ink ${dropInkOk ? "dropok" : ""}`} data-drop="ink"><span className="lbl">Your inkwell</span><div className="inkcards">{inkTiles(viewer)}</div>
           <div className="inkcount"><b>{me.inkwell.length}</b><br /><span className="sub">{readyInk} ready</span></div></div>
         <div className="col">{loreBox(viewer, myName)}{pile(viewer)}</div>
       </div>
@@ -177,6 +221,7 @@ export function Board({ game, viewer, onMenu }: { game: Game; viewer: 0 | 1; onM
         {me.hand.map((c) => cardEl(c, viewer, handFont))}
       </div>
 
+      {drag && (() => { const c = me.hand.find((x) => x.uid === drag.uid) ?? me.play.find((x) => x.uid === drag.uid); return c ? <div className="dragghost" style={{ left: drag.x, top: drag.y }}><CardView defId={c.defId} inst={c} state={s} size={11} /></div> : null; })()}
       {toast && <div className="toast">{toast}</div>}
       {targeting && !pend && <div className="banner"><span>{targeting.prompt} tap a red target</span><button className="cancel" onClick={() => setTargeting(null)}>Cancel</button></div>}
       {pendMap && <div className="banner"><span>Choose a card to target</span></div>}

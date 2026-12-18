@@ -39,10 +39,19 @@ try {
   await page.waitForFunction(() => document.querySelector(".phase")?.textContent?.includes("Your turn"), null, { timeout: 15000 });
   check("board shows 7 cards in hand (or 8 after draw)", [7, 8].includes(await page.locator(".hand .card").count()));
   const inkBefore = await page.locator(".mat.me .inkcards i").count();
-  await page.locator(".hand .card.can").first().tap();
-  check("tapping a playable card opens the action sheet", await page.locator(".sheet").isVisible());
-  await page.getByText("Add to inkwell").click();
-  check("inkwell grew by one", (await page.locator(".mat.me .inkcards i").count()) === inkBefore + 1);
+  const card = page.locator(".hand .card.can").first();
+  const from = await card.boundingBox(), to = await page.locator('[data-drop="ink"]').boundingBox();
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
+  check("inkwell lights up as a drop zone while dragging", (await page.locator(".box.ink.dropok").count()) === 1);
+  await page.mouse.up();
+  check("dropping a card on the inkwell inks it", (await page.locator(".mat.me .inkcards i").count()) === inkBefore + 1);
+  if ((await page.locator(".hand .card.can").count()) > 0) {
+    await page.locator(".hand .card.can").first().tap();
+    check("tapping a playable card opens the action sheet", await page.locator(".sheet").isVisible());
+    await page.locator(".hand .card.can").first().tap();
+  }
   await page.locator(".hand .card").first().dispatchEvent("pointerdown");
   await page.waitForTimeout(600);
   await page.locator(".hand .card").first().dispatchEvent("pointerup");
@@ -63,5 +72,5 @@ try {
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/board2.png` });
   check("no console/page errors", errors.length === 0);
   if (errors.length) console.log(errors.slice(0, 3).join("\n"));
-} catch (e) { failed++; console.log("FAIL", String(e).split("\n")[0]); if (errors.length) console.log(errors.slice(0, 3).join("\n")); }
+} catch (e) { failed++; if (process.env.SHOT_DIR) await (browser.contexts()[0]?.pages()[0]?.screenshot({ path: `${process.env.SHOT_DIR}/fail.png` }).catch(() => {})); console.log("FAIL", String(e).split("\n")[0]); if (errors.length) console.log(errors.slice(0, 3).join("\n")); }
 finally { await browser.close(); srv.kill(); process.exit(failed ? 1 : 0); }

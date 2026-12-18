@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties, PointerEvent as PointerEvent$, ReactNode } from "react";
 import { abilitiesOf, getCard, keywordsOf, lore, strength, willpower } from "../../engine/src/index";
 import type { CardInstance, GameState, Keyword } from "../../engine/src/index";
 
@@ -16,13 +16,22 @@ export const kwText = (k: Keyword): string => {
 };
 
 /** Tap vs long-press (touch-first: no hover). A long press calls `onLong` and suppresses the tap. */
-export function usePress(onTap?: () => void, onLong?: () => void) {
+export function usePress(onTap?: () => void, onLong?: () => void, onDragStart?: (x: number, y: number) => void) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const long = useRef(false);
+  const moved = useRef(false);
+  const start = useRef({ x: 0, y: 0 });
   const clear = (): void => { if (timer.current) clearTimeout(timer.current); timer.current = null; };
   return {
-    onPointerDown: () => { long.current = false; clear(); timer.current = setTimeout(() => { long.current = true; onLong?.(); }, 450); },
-    onPointerUp: () => { clear(); if (!long.current) onTap?.(); },
+    onPointerDown: (e: PointerEvent$) => {
+      long.current = false; moved.current = false; start.current = { x: e.clientX, y: e.clientY }; clear();
+      timer.current = setTimeout(() => { long.current = true; onLong?.(); }, 450);
+      onDragStart?.(e.clientX, e.clientY);
+    },
+    onPointerMove: (e: PointerEvent$) => { // moving far enough makes it a drag: no long-press, no tap
+      if (!moved.current && Math.hypot(e.clientX - start.current.x, e.clientY - start.current.y) > 10) { moved.current = true; clear(); }
+    },
+    onPointerUp: () => { clear(); if (!long.current && !moved.current) onTap?.(); },
     onPointerLeave: clear,
     onPointerCancel: clear,
     onContextMenu: (e: { preventDefault(): void }) => e.preventDefault(),
@@ -38,13 +47,14 @@ interface Props {
   size?: number; // font-size in px; the card is 7.8em wide
   onTap?: () => void;
   onInspect?: () => void;
+  onDragStart?: (x: number, y: number) => void; // pointer went down at (x, y): the owner decides whether this becomes a drag
   badge?: ReactNode;
 }
 
 /** A card drawn with a CSS frame. If `cards/<id>.webp` exists it covers the art window; otherwise the frame stands alone. */
-export function CardView({ defId, inst, state, cls = "", faceDown, size, onTap, onInspect, badge }: Props) {
+export function CardView({ defId, inst, state, cls = "", faceDown, size, onTap, onInspect, onDragStart, badge }: Props) {
   const [img, setImg] = useState(true);
-  const press = usePress(onTap, onInspect);
+  const press = usePress(onTap, onInspect, onDragStart);
   const style: CSSProperties = { fontSize: size };
   if (faceDown) return <div className={`card back ${cls}`} style={style} />;
   const def = getCard(defId);
@@ -70,6 +80,7 @@ export function CardView({ defId, inst, state, cls = "", faceDown, size, onTap, 
       {str !== undefined && wil !== undefined ? <div className="stats"><b>⚔{str}</b><b>🛡{wil}</b></div> : <div className="stats" />}
       {lor ? <div className="loreb">{lor}</div> : null}
       {inst && inst.damage > 0 ? <div className="dmg">{inst.damage}</div> : null}
+      {inst?.exerted ? <div className="exb">exerted</div> : null}
       {inst?.under?.length ? <div className="under">+{inst.under.length}</div> : null}
       {badge}
     </div>
