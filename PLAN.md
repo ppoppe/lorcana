@@ -1,7 +1,7 @@
 # Project Plan — Lorcana Sim & iPad Trainer
 
 ## Next Up
-- Item 1.6 pilot: look up 2-3 Tier 1 cards via lorcana-oracle (e.g. Woody - Waiting for a Friend, Woody - Leader of the Toys), register them, prove they play end-to-end; then the rest of Tier 1. Not yet in engine: Reckless, Resist, Shift, OnBanished/OnChallenge triggers, Static abilities.
+- Item 1.6 Tier 1: pilot done (2 Woodys + pending-choice mechanic). Remaining Tier 1 needs: static abilities (Bo Peep grants Bodyguard, Bullseye cost reduction), Shift, Reckless/Resist, OnBanished/OnChallenge triggers. Look up cards in batches via lorcana-oracle; Andy's Room (Tier 2) needs a location static.
 
 ---
 

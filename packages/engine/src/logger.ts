@@ -32,6 +32,7 @@ export interface BoardSummary {
   oppPlay: PlayBrief[];
   oppHand: number;
   oppInk: number;
+  looked?: (CardBrief & { uid: number })[]; // top cards seen during a pending pick (legal actions refer to these uids)
 }
 
 export interface DecisionRecord {
@@ -57,7 +58,7 @@ const playBrief = (c: CardInstance): PlayBrief => ({ id: c.defId, ex: c.exerted,
 export function summarizeBoard(state: GameState, p: 0 | 1): BoardSummary {
   const me = state.players[p];
   const opp = state.players[p === 0 ? 1 : 0];
-  return {
+  const board: BoardSummary = {
     hand: me.hand.map(brief),
     inkReady: me.inkwell.filter((c) => !c.exerted).length,
     inkTotal: me.inkwell.length,
@@ -68,6 +69,8 @@ export function summarizeBoard(state: GameState, p: 0 | 1): BoardSummary {
     oppHand: opp.hand.length,
     oppInk: opp.inkwell.length,
   };
+  if (state.pending) board.looked = me.deck.slice(0, state.pending.n).map((c) => ({ uid: c.uid, ...brief(c) }));
+  return board;
 }
 
 export function makeDecisionRecord(state: GameState, legal: Action[], chosen: number): DecisionRecord {

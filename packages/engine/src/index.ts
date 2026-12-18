@@ -6,3 +6,4 @@ export * from "./game";
 import "./effects";
 export * from "./deck";
 export * from "./logger";
+export * from "./cards/wilds-unknown";

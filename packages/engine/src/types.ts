@@ -75,6 +75,15 @@ export interface PlayerState {
   mulliganDone: boolean;
 }
 
+/** A mid-resolution decision the acting player must answer before anything else happens. */
+export interface PendingChoice {
+  kind: "pickFromTop"; // look at top n of own deck; optionally take one option, rest go to the bottom
+  player: 0 | 1;
+  sourceUid: number;
+  n: number;
+  options: number[]; // uids among the top n that may be taken
+}
+
 export type Phase = "mulligan" | "main" | "gameOver";
 
 export interface GameState {
@@ -85,6 +94,7 @@ export interface GameState {
   nextUid: number;
   rngState: number;
   winner: 0 | 1 | null;
+  pending: PendingChoice | null;
 }
 
 export type Action =
@@ -96,4 +106,5 @@ export type Action =
   | { type: "SING_SONG"; songUid: number; singerUid: number; targetUid?: number }
   | { type: "MOVE_TO_LOCATION"; uid: number; locationUid: number }
   | { type: "USE_ABILITY"; uid: number; abilityIndex: number; targetUid?: number }
+  | { type: "RESOLVE_CHOICE"; uid?: number } // answers state.pending; no uid = take nothing
   | { type: "PASS_TURN" };

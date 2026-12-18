@@ -1,5 +1,5 @@
 import { banishCard, banishIfDead, draw, gainLore, locate } from "./game";
-import { registerEffect } from "./registry";
+import { getCard, registerEffect } from "./registry";
 
 const num = (v: unknown, d = 1): number => (typeof v === "number" ? v : d);
 
@@ -19,4 +19,26 @@ registerEffect("heal", (s, c) => {
 registerEffect("banish", (s, c) => {
   const t = c.targetUid === undefined ? undefined : locate(s, c.targetUid);
   if (t) banishCard(s, t.p, t.card);
+});
+
+/**
+ * Look at the top n cards of your deck; you may take a Toy-style classified character
+ * (params.classification) or a location named params.orLocationNamed; rest go to the bottom.
+ * With nothing eligible there is no decision, so the cards just rotate to the bottom.
+ */
+registerEffect("lookTopPick", (s, c) => {
+  const pl = s.players[c.player];
+  const n = Math.min(num(c.params.n), pl.deck.length);
+  const cls = typeof c.params.classification === "string" ? c.params.classification : "";
+  const loc = typeof c.params.orLocationNamed === "string" ? c.params.orLocationNamed : "";
+  const options = pl.deck.slice(0, n).filter((card) => {
+    const d = getCard(card.defId);
+    return (d.type === "Character" && cls !== "" && d.classifications.includes(cls)) ||
+      (d.type === "Location" && loc !== "" && d.name === loc);
+  }).map((card) => card.uid);
+  if (options.length === 0) {
+    pl.deck.push(...pl.deck.splice(0, n));
+    return;
+  }
+  s.pending = { kind: "pickFromTop", player: c.player, sourceUid: c.sourceUid, n, options };
 });

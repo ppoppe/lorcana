@@ -1,7 +1,7 @@
 import { getCard, getEffect } from "./registry";
 import { shuffle } from "./rng";
 import type {
-  AbilityDef, AbilityTarget, Action, CardDefinition, CardInstance, GameState, Keyword, PlayerState,
+  AbilityDef, AbilityTarget, Action, CardDefinition, CardInstance, GameState, Keyword, PendingChoice, PlayerState,
 } from "./types";
 
 export const LORE_TO_WIN = 20;
@@ -22,7 +22,7 @@ export function createGame(
   const state: GameState = {
     turn: 1, active: first, phase: "mulligan",
     players: [newPlayer(), newPlayer()],
-    nextUid: 1, rngState: seed >>> 0, winner: null,
+    nextUid: 1, rngState: seed >>> 0, winner: null, pending: null,
   };
   for (const p of [0, 1] as const) {
     const pl = state.players[p];
@@ -91,6 +91,7 @@ function startTurn(state: GameState, skipDraw: boolean): void {
 
 /** Who must act now (mulligan order: starting player first). */
 export function actingPlayer(state: GameState): 0 | 1 {
+  if (state.pending) return state.pending.player;
   if (state.phase === "mulligan") {
     return state.players[state.active].mulliganDone ? (state.active === 0 ? 1 : 0) : state.active;
   }
@@ -164,6 +165,10 @@ function singValue(c: CardInstance): number {
 
 export function legalActions(state: GameState): Action[] {
   if (state.phase === "gameOver") return [];
+  if (state.pending) {
+    const picks: Action[] = state.pending.options.map((uid) => ({ type: "RESOLVE_CHOICE", uid }));
+    return [...picks, { type: "RESOLVE_CHOICE" }];
+  }
   const p = actingPlayer(state);
   const pl = state.players[p];
   if (state.phase === "mulligan") {
@@ -247,6 +252,15 @@ export function banishIfDead(state: GameState, p: 0 | 1, c: CardInstance): void 
   if (c.damage >= (getCard(c.defId).willpower ?? 0)) banishCard(state, p, c);
 }
 
+function resolvePending(state: GameState, pend: PendingChoice, uid?: number): void {
+  if (uid !== undefined && !pend.options.includes(uid)) throw new Error("Invalid choice");
+  const pl = state.players[pend.player];
+  const top = pl.deck.splice(0, pend.n);
+  pl.hand.push(...top.filter((c) => c.uid === uid));
+  pl.deck.push(...top.filter((c) => c.uid !== uid)); // rest to the bottom, original order
+  state.pending = null;
+}
+
 /** Pure reducer: returns a new state, throws on an illegal action. */
 export function reduce(prev: GameState, action: Action): GameState {
   if (prev.phase === "gameOver") throw new Error("Game is over");
@@ -255,6 +269,12 @@ export function reduce(prev: GameState, action: Action): GameState {
   const o = other(p);
   const pl = state.players[p];
   const opp = state.players[o];
+
+  if (state.pending) {
+    if (action.type !== "RESOLVE_CHOICE") throw new Error("Must resolve the pending choice first");
+    resolvePending(state, state.pending, action.uid);
+    return state;
+  }
 
   if (state.phase === "mulligan") {
     if (action.type !== "MULLIGAN") throw new Error("Must mulligan or keep first");
