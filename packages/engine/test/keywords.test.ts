@@ -19,7 +19,7 @@ reg("k-challenger", { strength: 1 }, [{ kind: "Challenger", value: 2 }]);
 reg("k-singer", { cost: 1 }, [{ kind: "Singer", value: 5 }]);
 reg("k-warded", {}, [{ kind: "Ward" }]);
 reg("k-song", { type: "Song", cost: 4, abilities: [{ name: "Tune", trigger: { kind: "OnPlay" }, steps: [{ effectId: "gainLore", params: { n: 2 } }] }] });
-reg("k-bolt", { type: "Action", cost: 1, abilities: [{ name: "Bolt", trigger: { kind: "OnPlay" }, steps: [{ effectId: "damage", params: { n: 1 }, target: "opposingCharacter" }] }] });
+reg("k-bolt", { type: "Action", cost: 1, abilities: [{ name: "Bolt", trigger: { kind: "OnPlay" }, steps: [{ effectId: "damage", params: { n: 1 }, target: { side: "opposing" } }] }] });
 reg("k-item", { type: "Item", cost: 1, abilities: [{ name: "Draw", trigger: { kind: "Activated", exert: true, inkCost: 1 }, steps: [{ effectId: "draw", params: { n: 1 } }] }] });
 reg("k-place", { type: "Location", cost: 1, willpower: 5, moveCost: 1, lore: 1, strength: 0 });
 

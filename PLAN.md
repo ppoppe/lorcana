@@ -1,8 +1,8 @@
 # Project Plan — Lorcana Sim & iPad Trainer
 
 ## Next Up
-- 1.6a infrastructure and its 5 acceptance cards are done. Next: register the remaining Tier 1 section B cards (data/tier1-oracle-lookup.md); still missing: opponent discard, extra costs on quest/challenge (RC), enter-exerted option, two-target moves, "banished in a challenge", Daisy/Pluto/Donald quest triggers.
-- Inkable flags verified (lookup doc section D).
+- 1.6 and 1.6a done: all 34 Tier 1 cards registered. Next: 1.7 (Tier 2 cards + the two 60-card deck JSONs); look up the Tier 2 list in one batch first.
+- Mechanisms in place: events/turn log, derived stats, timed modifiers, statics, target filters (zone/chooser), "if you do", action costs, enter-exerted, banished-in-challenge.
 
 ---
 
@@ -12,10 +12,10 @@
 - [x] **1.3 Turn Loop & Core Rules:** Implement setup (60-card shuffle, 7-card draw, one-time mulligan), Ready/Set/Draw phases, 1-ink-per-turn inkwell, wet vs. dry ink check, questing to 20 lore, challenging & damage persistence, and banishment.
 - [x] **1.4 Core Keywords & Card Types:** Support *Rush*, *Evasive*, *Ward*, *Bodyguard*, *Support*, *Challenger*, *Singer*, plus `Action`, `Song`, `Item`, and `Location` mechanics.
 - [x] **1.5 Deck Validator & Telemetry Logger:** Implement `validateDeck()` (min 60 cards, max 2 ink colors, max 4 copies per full card name) and JSONL decision snapshot recording `(stateSummary, legalActions, chosenIndex)`.
-- [ ] **1.6 Starter Decks — Tier 1 (Core Curve & Keywords):** Look up exact stats/abilities and implement the core characters from both *Wilds Unknown* decks:
+- [x] **1.6 Starter Decks — Tier 1 (Core Curve & Keywords):** Look up exact stats/abilities and implement the core characters from both *Wilds Unknown* decks:
   - *Amber/Emerald ("Playful Teamwork"):* Woody - Waiting for a Friend, Julieta Madrigal - Caring Baker, The Queen - Evil Ruler, RC - Remote-Controlled Car, Buzz Lightyear - Space Ranger, Merida - Defiant Daughter, Pluto - Vigilant Traveler, Bo Peep - Caring Shepherd, Bullseye - Loyal Horse, Hamish, Hubert & Harris - Troublemaking Triplets, Peter Pan - Searching Far and Wide, Agustin Madrigal - Exceptionally Kind, Woody - Leader of the Toys, Donald Duck - Distracted Traveler, Lord MacGuffin - Clever Swordsman, Tod - Nimble Fox, Chip - Team Player.
   - *Amethyst/Ruby ("Daring Heroics"):* Mr. Incredible - Bob Parr, Sleepy - Deep Sleeper, Will o' the Wisp - Forest Spirit, Frozone - Super Slick, Happy - Joyful Adventurer, LeFou - Instigator, Negaduck - Evil Doppelganger, Daisy Duck - Trendy Traveler, Mickey Mouse - Experienced Traveler, Rabbit - Fed Up, Sneezy - Startlingly Loud, Violet Parr - Learning New Powers, Elinor - Bespelled Queen, Mirage - Super Recruiter, Dash Parr - Super Speedy, Goofy - Marley's Clumsy Spirit, Winnie the Pooh - Hunny Wizard.
-- [ ] **1.6a Effect Architecture (before the remaining Tier 1 cards):** Replace up-front targeting and ad-hoc effects with a resolver. Follows Comprehensive Rules 7.7 (the Bag).
+- [x] **1.6a Effect Architecture (before the remaining Tier 1 cards):** Replace up-front targeting and ad-hoc effects with a resolver. Follows Comprehensive Rules 7.7 (the Bag).
   - [x] **Resolver + Bag:** abilities become `steps` (optional / target per step); frame stack for the effect being resolved; bag for triggered abilities (active player first, may order their own, pass to opponent, new triggers wait until the current effect finishes); generic pending choices (`target`, `confirm`, `order`, `pickFromTop`); actions drop `targetUid`/`supportTarget`.
   - [x] **Events + turn log:** emit played/quested/banished/challenged events; triggers may watch any card; conditions read the turn log ("played another character this turn").
   - [x] **Derived stats + modifiers:** `strength()`, `hasKeyword()`, `cost()` combine base, timed modifiers (this turn / until next turn) and statics; "can't quest" flags.

@@ -20,14 +20,23 @@ export type AbilityTrigger =
   | { kind: "OnPlay"; watch?: Watch } // a card was played
   | { kind: "OnQuest"; watch?: Watch } // a character quested
   | { kind: "OnChallenge"; watch?: Watch } // a character challenged (the attacker)
-  | { kind: "OnBanished"; watch?: Watch } // a card was banished (the subject)
+  | { kind: "OnBanished"; watch?: Watch; inChallenge?: boolean } // a card was banished (the subject)
   | { kind: "StartOfTurn" }
   | { kind: "EndOfTurn" }
   | { kind: "Activated"; exert: boolean; inkCost: number }
   | { kind: "Static" };
 
-/** "previous" reuses the target chosen by the last targeted step of the same ability ("they can't quest"). */
-export type AbilityTarget = "none" | "ownCharacter" | "ownOtherCharacter" | "opposingCharacter" | "anyCharacter" | "previous";
+/** Which cards a step may choose. Sides are relative to the ability's controller. */
+export interface TargetFilter {
+  side: "own" | "opposing" | "any";
+  other?: boolean; // "another": not the ability's own card
+  damaged?: boolean;
+  types?: CardType[]; // default: characters when in play, any type in hand
+  zone?: "play" | "hand"; // default "play"
+  chooser?: "owner"; // the cards' owner chooses (opponent discards), instead of the ability's controller
+}
+/** "previous" reuses the target of the last targeted step of the same ability ("they can't quest"). */
+export type TargetSpec = "none" | "previous" | TargetFilter;
 
 export type StatName = "strength" | "willpower" | "lore" | "cost";
 export type FlagName = "cantQuest" | "cantChallenge";
@@ -36,7 +45,8 @@ export type FlagName = "cantQuest" | "cantChallenge";
 export type Mod =
   | { kind: "stat"; stat: StatName; amount: number }
   | { kind: "keyword"; keyword: Keyword }
-  | { kind: "flag"; flag: FlagName };
+  | { kind: "flag"; flag: FlagName }
+  | { kind: "actionCost"; action: "quest" | "challenge"; ink: number }; // pay extra ink each time
 
 export type Expiry = { until: "endOfTurn" } | { until: "startOfTurn"; player: 0 | 1 };
 
@@ -64,6 +74,7 @@ export interface GameEvent {
   defId: string;
   cardType: CardType;
   target?: number; // challenged: the defender's uid
+  inChallenge?: boolean; // banished: by challenge damage
 }
 
 /** An "if" on a step, checked when the step resolves. */
@@ -75,6 +86,7 @@ export type Condition =
     cardType?: CardType;
     excludeSource?: boolean; // "another": not the ability's own card
   }
+  | { kind: "sourceExerted" } // the ability's own card is exerted (it entered exerted)
   | {
     kind: "inPlay"; // a matching character is in play (any of names / classifications)
     who: "own" | "opposing";
@@ -91,7 +103,8 @@ export type EffectParams = Record<string, number | string | boolean>;
 export interface EffectStep {
   effectId: string;
   params?: EffectParams;
-  target?: AbilityTarget; // chosen when the step resolves; Ward blocks opposing choices
+  target?: TargetSpec; // chosen when the step resolves; Ward blocks opposing choices
+  ifPrevious?: boolean; // "if you do": only runs when the previous step actually ran (not skipped or declined)
   optional?: boolean; // "you may": the player is asked to confirm first
   condition?: Condition; // if false when the step resolves, the step does nothing
 }
@@ -121,6 +134,7 @@ export interface EffectFrame {
   steps: EffectStep[];
   index: number; // current step
   stage: "start" | "confirmed" | "targeted";
+  prevRan: boolean; // did the previous step run (for "if you do")
   target?: number;
   last?: number; // last target chosen in this frame, for target "previous"
   discardCard?: CardInstance; // an action/song goes to the discard once it has finished resolving
@@ -140,6 +154,7 @@ export interface CardDefinition {
   willpower?: number;
   lore?: number;
   moveCost?: number; // locations
+  mayEnterExerted?: boolean; // may be played exerted (Bodyguard always may)
   keywords: Keyword[];
   abilities: AbilityDef[];
 }

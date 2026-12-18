@@ -1,7 +1,7 @@
 import { getCard } from "./registry";
 import { advance, answerPending, emit, startAbility, startAction } from "./resolver";
 import { shuffle } from "./rng";
-import { cost, expireModifiers, getKeyword, hasFlag, hasKeyword, lore, strength, willpower } from "./derived";
+import { actionCost, cost, expireModifiers, getKeyword, hasFlag, hasKeyword, lore, strength, willpower } from "./derived";
 import { findKeyword, other } from "./util";
 import type {
   Action, CardDefinition, CardInstance, GameState, PendingChoice, PlayerState,
@@ -96,6 +96,11 @@ function find(list: CardInstance[], uid: number): CardInstance | undefined {
 
 const isChar = (c: CardInstance): boolean => getCard(c.defId).type === "Character";
 const canAct = (c: CardInstance): boolean => isChar(c) && c.dry && !c.exerted;
+const canEnterExerted = (def: CardDefinition): boolean =>
+  def.type === "Character" && (!!def.mayEnterExerted || !!findKeyword(def, "Bodyguard"));
+function canQuest(state: GameState, p: 0 | 1, c: CardInstance): boolean {
+  return canAct(c) && !hasFlag(state, c, "cantQuest") && actionCost(state, c, "quest") <= readyInk(state.players[p]);
+}
 
 function payInk(pl: PlayerState, cost: number): void {
   let left = cost;
@@ -106,6 +111,7 @@ function payInk(pl: PlayerState, cost: number): void {
 function canChallenge(state: GameState, p: 0 | 1, a: CardInstance, d: CardInstance): boolean {
   const ad = getCard(a.defId);
   if (ad.type !== "Character" || a.exerted || hasFlag(state, a, "cantChallenge")) return false;
+  if (actionCost(state, a, "challenge") > readyInk(state.players[p])) return false;
   if (!a.dry && !hasKeyword(state, a, "Rush")) return false;
   const dd = getCard(d.defId);
   if (dd.type === "Location") return true;
@@ -153,7 +159,7 @@ export function legalActions(state: GameState): Action[] {
     if (def.inkable && !pl.inkedThisTurn) out.push({ type: "INK_CARD", uid: c.uid });
     if (cost(state, p, c) <= ink) {
       out.push({ type: "PLAY_CARD", uid: c.uid });
-      if (def.type === "Character" && findKeyword(def, "Bodyguard")) {
+      if (canEnterExerted(def)) {
         out.push({ type: "PLAY_CARD", uid: c.uid, exerted: true });
       }
     }
@@ -166,7 +172,7 @@ export function legalActions(state: GameState): Action[] {
   for (const c of pl.play) {
     const def = getCard(c.defId);
     if (def.type === "Character") {
-      if (canAct(c) && !hasFlag(state, c, "cantQuest")) out.push({ type: "QUEST", uid: c.uid });
+      if (canQuest(state, p, c)) out.push({ type: "QUEST", uid: c.uid });
       for (const d of opp.play) {
         if (canChallenge(state, p, c, d)) out.push({ type: "CHALLENGE", attacker: c.uid, defender: d.uid });
       }
@@ -189,17 +195,17 @@ export function legalActions(state: GameState): Action[] {
 }
 
 /** Remove a card from play to its owner's discard; characters leave a banished location. */
-export function banishCard(state: GameState, p: 0 | 1, c: CardInstance): void {
+export function banishCard(state: GameState, p: 0 | 1, c: CardInstance, inChallenge = false): void {
   const pl = state.players[p];
   pl.play = pl.play.filter((x) => x.uid !== c.uid);
   for (const x of pl.play) if (x.atLocation === c.uid) x.atLocation = null;
   state.modifiers = state.modifiers.filter((m) => m.uid !== c.uid);
   pl.discard.push({ ...c, exerted: false, damage: 0, dry: true, atLocation: null });
-  emit(state, { kind: "banished", player: p, uid: c.uid, defId: c.defId, cardType: getCard(c.defId).type }, c);
+  emit(state, { kind: "banished", player: p, uid: c.uid, defId: c.defId, cardType: getCard(c.defId).type, inChallenge }, c);
 }
 
-export function banishIfDead(state: GameState, p: 0 | 1, c: CardInstance): void {
-  if (c.damage >= willpower(state, c)) banishCard(state, p, c);
+export function banishIfDead(state: GameState, p: 0 | 1, c: CardInstance, inChallenge = false): void {
+  if (c.damage >= willpower(state, c)) banishCard(state, p, c, inChallenge);
 }
 
 /** Pure reducer: returns a new state, throws on an illegal action. */
@@ -249,8 +255,8 @@ function apply(state: GameState, action: Action): void {
       const def = getCard(c.defId);
       const price = cost(state, p, c);
       if (price > readyInk(pl)) throw new Error("Not enough ink");
-      if (action.exerted && !(def.type === "Character" && findKeyword(def, "Bodyguard"))) {
-        throw new Error("Only Bodyguard characters may enter exerted");
+      if (action.exerted && !canEnterExerted(def)) {
+        throw new Error("This card cannot enter exerted");
       }
       payInk(pl, price);
       pl.hand = pl.hand.filter((x) => x.uid !== c.uid);
@@ -277,7 +283,8 @@ function apply(state: GameState, action: Action): void {
     }
     case "QUEST": {
       const c = find(pl.play, action.uid);
-      if (!c || !canAct(c) || hasFlag(state, c, "cantQuest")) throw new Error("Cannot quest");
+      if (!c || !canQuest(state, p, c)) throw new Error("Cannot quest");
+      payInk(pl, actionCost(state, c, "quest"));
       c.exerted = true;
       gainLore(state, p, lore(state, c));
       emit(state, { kind: "quested", player: p, uid: c.uid, defId: c.defId, cardType: "Character" }, c);
@@ -287,6 +294,7 @@ function apply(state: GameState, action: Action): void {
       const a = find(pl.play, action.attacker);
       const d = find(opp.play, action.defender);
       if (!a || !d || !canChallenge(state, p, a, d)) throw new Error("Cannot challenge");
+      payInk(pl, actionCost(state, a, "challenge"));
       a.exerted = true;
       const challenger = getKeyword(state, a, "Challenger")?.value ?? 0;
       const toDefender = strength(state, a) + challenger; // damage is simultaneous
@@ -294,8 +302,8 @@ function apply(state: GameState, action: Action): void {
       emit(state, { kind: "challenged", player: p, uid: a.uid, defId: a.defId, cardType: "Character", target: d.uid }, a);
       d.damage += toDefender;
       a.damage += toAttacker;
-      banishIfDead(state, p, a);
-      banishIfDead(state, o, d);
+      banishIfDead(state, p, a, true);
+      banishIfDead(state, o, d, true);
       return;
     }
     case "MOVE_TO_LOCATION": {

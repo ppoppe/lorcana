@@ -13,3 +13,4 @@ export * from "./cards/wilds-unknown";
 export * from "./cards/helpers";
 export * from "./cards/tier1-ready";
 export * from "./cards/tier1-modifiers";
+export * from "./cards/tier1-more";

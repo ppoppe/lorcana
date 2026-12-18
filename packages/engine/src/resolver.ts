@@ -10,33 +10,40 @@
  */
 import { getCard, getEffect } from "./registry";
 import { conditionHolds, hasKeyword } from "./derived";
-import { locate, other } from "./util";
+import { findCard, other } from "./util";
 import type {
-  AbilityTarget, AbilityTrigger, Action, BagEntry, CardInstance, EffectFrame, EffectStep, GameEvent,
-  GameState, Watch,
+  AbilityTrigger, Action, BagEntry, CardInstance, EffectFrame, EffectStep, GameEvent,
+  GameState, TargetFilter, Watch,
 } from "./types";
 
 const MAX_STEPS = 10_000; // runaway guard
 
-/** Ward: opponents can't choose a Ward character. */
-export function validTargets(
-  state: GameState, p: 0 | 1, target: AbilityTarget, sourceUid: number,
-): number[] {
-  if (target === "none" || target === "previous") return [];
-  const chars = (pl: 0 | 1) => state.players[pl].play.filter((c) => getCard(c.defId).type === "Character");
-  const own = chars(p).filter((c) => target !== "ownOtherCharacter" || c.uid !== sourceUid);
-  const opp = chars(other(p)).filter((c) => !hasKeyword(state, c, "Ward"));
-  const list =
-    target === "opposingCharacter" ? opp :
-    target === "anyCharacter" ? [...own, ...opp] :
-    own;
-  return list.map((c) => c.uid);
+/** Cards a step may choose. Ward: opponents can't choose a Ward character. */
+export function validTargets(state: GameState, p: 0 | 1, f: TargetFilter, sourceUid: number): number[] {
+  const sides = f.side === "own" ? [p] : f.side === "opposing" ? [other(p)] : [p, other(p)];
+  const zone = f.zone ?? "play";
+  const types = f.types ?? (zone === "play" ? ["Character" as const] : undefined);
+  const out: number[] = [];
+  for (const side of sides) {
+    for (const c of state.players[side][zone]) {
+      if (types && !types.includes(getCard(c.defId).type)) continue;
+      if (f.other && c.uid === sourceUid) continue;
+      if (f.damaged && c.damage === 0) continue;
+      if (zone === "play" && side !== p && hasKeyword(state, c, "Ward")) continue;
+      out.push(c.uid);
+    }
+  }
+  return out;
 }
+
+/** Who makes the choice for a targeted step. */
+const chooserOf = (f: EffectFrame, t: TargetFilter): 0 | 1 =>
+  t.chooser === "owner" && t.side === "opposing" ? other(f.player) : f.player;
 
 export function pushFrame(
   state: GameState, p: 0 | 1, sourceUid: number, name: string, steps: EffectStep[], discardCard?: CardInstance,
 ): void {
-  const frame: EffectFrame = { player: p, sourceUid, name, steps, index: 0, stage: "start" };
+  const frame: EffectFrame = { player: p, sourceUid, name, steps, index: 0, stage: "start", prevRan: false };
   if (discardCard) frame.discardCard = discardCard;
   state.frames.push(frame);
 }
@@ -86,11 +93,12 @@ export function emit(state: GameState, ev: GameEvent, subject: CardInstance): vo
     };
     for (const ab of def.abilities) {
       if (ab.trigger.kind !== wanted) continue;
+      if ("inChallenge" in ab.trigger && ab.trigger.inChallenge && !ev.inChallenge) continue;
       const w = "watch" in ab.trigger ? ab.trigger.watch : undefined;
       if (watches(w ?? "self", owner, card.uid, ev)) add(ab.name, ab.steps);
     }
     if (ev.kind === "quested" && ev.uid === card.uid && hasKeyword(state, card, "Support")) {
-      add("Support", [{ effectId: "supportBoost", target: "ownOtherCharacter", optional: true }]);
+      add("Support", [{ effectId: "supportBoost", target: { side: "own", other: true }, optional: true }]);
     }
   }
 }
@@ -113,32 +121,33 @@ function runStep(state: GameState, f: EffectFrame): void {
     if (f.discardCard) state.players[f.player].discard.push(f.discardCard);
     return;
   }
-  const next = (): void => { f.index++; f.stage = "start"; delete f.target; };
-  if (step.condition && !conditionHolds(state, step.condition, f.player, f.sourceUid)) return next();
+  const skip = (): void => { f.index++; f.stage = "start"; f.prevRan = false; delete f.target; };
+  if (step.ifPrevious && !f.prevRan) return skip();
+  if (step.condition && !conditionHolds(state, step.condition, f.player, f.sourceUid)) return skip();
+  const run = (targetUid: number | undefined): void => {
+    f.index++; f.stage = "start"; f.prevRan = true; delete f.target; // move on first: the effect may set a pending choice or push a frame
+    if (targetUid !== undefined) f.last = targetUid;
+    getEffect(step.effectId)(state, { player: f.player, sourceUid: f.sourceUid, targetUid, params: step.params ?? {} });
+  };
   if (step.target === "previous") { // same target as the last targeted step
-    const t = f.last;
-    next();
-    if (t !== undefined && locate(state, t)) getEffect(step.effectId)(state, { player: f.player, sourceUid: f.sourceUid, targetUid: t, params: step.params ?? {} });
-    return;
+    if (f.last === undefined || !findCard(state, f.last)) return skip();
+    return run(f.last);
   }
-  const needsTarget = !!step.target && step.target !== "none";
-  const options = needsTarget ? validTargets(state, f.player, step.target as AbilityTarget, f.sourceUid) : [];
-  if (needsTarget && options.length === 0) return next(); // nothing to choose: the step does nothing
+  const filter = typeof step.target === "object" ? step.target : undefined;
+  const options = filter ? validTargets(state, f.player, filter, f.sourceUid) : [];
+  if (filter && options.length === 0) return skip(); // nothing to choose: the step does nothing
   if (step.optional && f.stage === "start") {
     state.pending = { kind: "confirm", player: f.player, sourceUid: f.sourceUid, name: f.name };
     return;
   }
-  if (needsTarget && f.stage !== "targeted") {
+  if (filter && f.stage !== "targeted") {
     if (options.length === 1) f.target = options[0] as number;
     else {
-      state.pending = { kind: "target", player: f.player, sourceUid: f.sourceUid, options };
+      state.pending = { kind: "target", player: chooserOf(f, filter), sourceUid: f.sourceUid, options };
       return;
     }
   }
-  const target = f.target;
-  if (target !== undefined) f.last = target;
-  next(); // move on first: the effect may set a pending choice or push a nested frame
-  getEffect(step.effectId)(state, { player: f.player, sourceUid: f.sourceUid, targetUid: target, params: step.params ?? {} });
+  run(f.target);
 }
 
 const sameAbility = (a: BagEntry, b: BagEntry): boolean => a.defId === b.defId && a.name === b.name;
@@ -189,7 +198,7 @@ export function answerPending(state: GameState, action: Action): void {
     case "confirm": {
       if (action.type !== "CONFIRM" || !f) throw new Error("Confirm or decline");
       if (action.accept) f.stage = "confirmed";
-      else { f.index++; f.stage = "start"; delete f.target; } // declined: skip the step
+      else { f.index++; f.stage = "start"; f.prevRan = false; delete f.target; } // declined: skip the step
       break;
     }
     case "order": {

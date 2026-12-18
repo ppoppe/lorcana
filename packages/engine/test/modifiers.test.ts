@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   DecisionLogger, createGame, cost, getCard, hasKeyword, implementedCards, legalActions, nextFloat, parseJsonl,
-  registerCard, replayLog, reduce, stepLogged, strength, tier1ModifierCards, tier1ReadyCards,
+  registerCard, replayLog, reduce, stepLogged, strength, tier1MoreCards, tier1ModifierCards, tier1ReadyCards,
 } from "../src/index";
 import type { CardInstance, GameState } from "../src/index";
 
@@ -124,7 +124,7 @@ describe("events + conditions on real cards", () => {
 });
 
 test("random games with modifier cards finish and replay exactly", () => {
-  const ids = [...tier1ModifierCards, ...tier1ReadyCards].map((c) => c.id);
+  const ids = [...tier1MoreCards, ...tier1ModifierCards, ...tier1ReadyCards].map((c) => c.id);
   for (const seed of [21, 22, 23]) {
     const mk = (off: number) => Array.from({ length: 60 }, (_, i) => ids[(i + off) % ids.length] as string);
     const decks: [string[], string[]] = [mk(0), mk(7)];

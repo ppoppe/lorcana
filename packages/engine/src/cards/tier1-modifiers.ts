@@ -6,7 +6,7 @@ const fanTheFlames: AbilityDef = {
   name: "FAN THE FLAMES",
   trigger: { kind: "OnPlay" },
   steps: [
-    { effectId: "ready", target: "anyCharacter" },
+    { effectId: "ready", target: { side: "any" } },
     { effectId: "modFlag", target: "previous", params: { flag: "cantQuest", until: "endOfTurn" } },
   ],
 };

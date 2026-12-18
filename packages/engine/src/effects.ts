@@ -1,7 +1,7 @@
 import { banishCard, banishIfDead, draw, gainLore } from "./game";
 import { getCard, registerEffect } from "./registry";
 import { addModifier, strength } from "./derived";
-import { locate } from "./util";
+import { findCard, locate } from "./util";
 import type { Expiry } from "./types";
 
 const num = (v: unknown, d = 1): number => (typeof v === "number" ? v : d);
@@ -74,4 +74,22 @@ registerEffect("modFlag", (s, c) => {
 registerEffect("ready", (s, c) => {
   const t = c.targetUid === undefined ? undefined : locate(s, c.targetUid);
   if (t) t.card.exerted = false;
+});
+
+/** Discard the chosen card from a hand. */
+registerEffect("discard", (s, c) => {
+  const f = c.targetUid === undefined ? undefined : findCard(s, c.targetUid);
+  if (!f || f.zone !== "hand") return;
+  const pl = s.players[f.p];
+  pl.hand = pl.hand.filter((x) => x.uid !== f.card.uid);
+  pl.discard.push(f.card);
+});
+
+/** Return the source card from the discard to its owner's hand ("return this card to your hand"). */
+registerEffect("returnToHand", (s, c) => {
+  const f = findCard(s, c.sourceUid);
+  if (!f || f.zone !== "discard") return;
+  const pl = s.players[f.p];
+  pl.discard = pl.discard.filter((x) => x.uid !== f.card.uid);
+  pl.hand.push(f.card);
 });

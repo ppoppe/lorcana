@@ -3,7 +3,7 @@
  * Never read `def.strength` etc. directly for game decisions; use these.
  */
 import { getCard } from "./registry";
-import { locate, other } from "./util";
+import { findCard, locate, other } from "./util";
 import type {
   CardInstance, Condition, Expiry, FlagName, GameState, Keyword, Mod, StatName, StaticEffect,
 } from "./types";
@@ -105,6 +105,7 @@ export function conditionHolds(state: GameState, c: Condition, player: 0 | 1, so
       (c.cardType === undefined || e.cardType === c.cardType) &&
       (!c.excludeSource || e.uid !== sourceUid));
   }
+  if (c.kind === "sourceExerted") return !!findCard(state, sourceUid)?.card.exerted;
   const side = c.who === "own" ? player : other(player);
   return state.players[side].play.some((card) => {
     const def = getCard(card.defId);
@@ -116,4 +117,11 @@ export function conditionHolds(state: GameState, c: Condition, player: 0 | 1, so
     if (c.minWillpower !== undefined && stat(state, card, "willpower", false) < c.minWillpower) return false;
     return true;
   });
+}
+
+/** Extra ink paid each time this character quests or challenges (e.g. RC's Low Batteries). */
+export function actionCost(state: GameState, card: CardInstance, action: "quest" | "challenge"): number {
+  let n = 0;
+  for (const m of modsFor(state, card, true)) if (m.kind === "actionCost" && m.action === action) n += m.ink;
+  return n;
 }
