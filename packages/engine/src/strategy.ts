@@ -342,9 +342,11 @@ function scoreChoice(state: GameState, pend: PendingChoice, legal: Action[]): Sc
       return legal.map((action) => ({ action, score: action.type === "CONFIRM" && action.accept ? 10 : 0, why: ["optional effects are worth taking"] }));
     case "order":
       return legal.map((action, i) => ({ action, score: -i, why: ["first waiting ability"] }));
+    case "reveal":
+      return legal.map((action) => ({ action, score: 0, why: ["just look"] }));
     case "pickFromTop":
       return legal.map((action) => {
-        const c = action.type === "RESOLVE_CHOICE" && action.uid !== undefined ? state.players[pend.player].deck.find((x) => x.uid === action.uid) : undefined;
+        const c = action.type === "RESOLVE_CHOICE" && action.uid !== undefined ? state.players[pend.deckOwner ?? pend.player].deck.find((x) => x.uid === action.uid) : undefined;
         return { action, score: c ? 1 + cost(state, c) : 0, why: [c ? "take the most expensive option" : "take nothing"] };
       });
     case "target": {

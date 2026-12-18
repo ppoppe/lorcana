@@ -110,7 +110,7 @@ export function Board({ game, viewer, onMenu }: { game: GameView; viewer: 0 | 1;
       return;
     }
     if (zone && inHand) {
-      const a = legal.find((m) => (zone === "play" ? m.type === "PLAY_CARD" && m.uid === uid && m.shiftOnto === undefined && !m.exerted : m.type === "INK_CARD" && m.uid === uid));
+      const a = legal.find((m) => (zone === "play" ? m.type === "PLAY_CARD" && m.uid === uid && m.shiftOnto === undefined && !m.exerted && !m.alt : m.type === "INK_CARD" && m.uid === uid));
       if (a) { game.act(a); return; }
       flash(zone === "ink" ? `Can't ink that: ${opts.find((o) => o.label === "Add to inkwell")?.detail ?? "not now"}` : whyNot(s, uid));
     }

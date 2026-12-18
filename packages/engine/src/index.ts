@@ -25,3 +25,4 @@ export * from "./cards/set-expansion-4";
 export * from "./cards/set-expansion-5";
 export * from "./cards/set-expansion-6";
 export * from "./cards/set-expansion-7";
+export * from "./cards/set-expansion-8";

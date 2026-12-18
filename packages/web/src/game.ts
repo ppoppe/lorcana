@@ -29,7 +29,7 @@ export function describeAction(state: GameState, a: Action): string {
   switch (a.type) {
     case "MULLIGAN": return a.uids.length ? `replaced ${a.uids.length} card${a.uids.length > 1 ? "s" : ""}` : "kept their hand";
     case "INK_CARD": return `added ${n(a.uid)} to the inkwell`;
-    case "PLAY_CARD": return a.shiftOnto !== undefined ? `shifted ${n(a.uid)} onto ${n(a.shiftOnto)}` : `played ${n(a.uid)}${a.exerted ? " exerted" : ""}`;
+    case "PLAY_CARD": return a.alt ? `played ${n(a.uid)} free` : a.shiftOnto !== undefined ? `shifted ${n(a.uid)} onto ${n(a.shiftOnto)}` : `played ${n(a.uid)}${a.exerted ? " exerted" : ""}`;
     case "QUEST": return `quested with ${n(a.uid)}`;
     case "CHALLENGE": return `challenged ${n(a.defender)} with ${n(a.attacker)}`;
     case "SING_SONG": return `sang ${n(a.songUid)} with ${n(a.singerUid)}`;

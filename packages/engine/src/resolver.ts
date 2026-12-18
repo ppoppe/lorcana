@@ -12,6 +12,7 @@ import { getCard, runEffect } from "./registry";
 import { abilitiesOf, conditionHolds, eventMatches, hasKeyword, lore, matchesCard } from "./derived";
 import { banishCard, canPayInk, checkGameState, finishTurn, moveCard, payInk } from "./game";
 import { findCard, locate, other } from "./util";
+import { shuffle } from "./rng";
 import type {
   AbilityTrigger, Action, BagEntry, CardInstance, Count, EffectFrame, EffectStep, GameEvent,
   GameState, TargetFilter,
@@ -125,6 +126,12 @@ function runStep(state: GameState, f: EffectFrame): void {
     return;
   }
   const skip = (): void => { f.index++; f.stage = "start"; f.prevRan = false; delete f.target; };
+  if (step.repeat) { // "that many times": expand into separate steps, each with its own choice
+    const k = countFor(state, f, step.repeat, []);
+    const { repeat: _r, ...one } = step;
+    f.steps = [...f.steps.slice(0, f.index), ...Array<EffectStep>(k).fill(one as EffectStep), ...f.steps.slice(f.index + 1)];
+    return;
+  }
   if (step.ifPrevious && !f.prevRan) return skip();
   if (step.unlessPrevious && f.prevRan) return skip();
   if (step.pay && !canPayInk(state, f.player, step.pay)) return skip();
@@ -133,12 +140,14 @@ function runStep(state: GameState, f: EffectFrame): void {
     f.index++; f.stage = "start"; f.prevRan = true; delete f.target; // move on first: the effect may set a pending choice or push a frame
     if (targets.length > 0) f.last = targets;
     if (step.pay) payInk(state, f.player, step.pay);
+    if (step.effectId === "discardToBottom") f.moved = [...(f.moved ?? []), ...targets];
     if (typeof step.target === "object" && !step.target.all) targets = chosenBy(state, f, targets);
     const before = step.effectId === "heal" ? targets.reduce((n, u) => n + (findCard(state, u)?.card.damage ?? 0), 0) : 0;
     runEffect(state, step.scale ? scaled(step, countFor(state, f, step.scale, targets)) : step, { player: f.player, sourceUid: f.sourceUid, targets });
     if (step.effectId === "heal") f.healed = before - targets.reduce((n, u) => n + (findCard(state, u)?.card.damage ?? 0), 0);
   };
   const filter = typeof step.target === "object" ? step.target : undefined;
+  const asker = step.askOpponent ? other(f.player) : filter ? chooserOf(f, filter) : f.player; // whose "you may" it is
   const options = filter ? validTargets(state, f.player, filter, f.sourceUid, f.last) : [];
   // Targets that need no choice: the last step's, the source card, the triggering card, or "all matching".
   let fixed: number[] | undefined;
@@ -149,14 +158,14 @@ function runStep(state: GameState, f: EffectFrame): void {
   if (fixed) {
     if (fixed.length === 0) return skip();
     if (step.optional && f.stage === "start") {
-      state.pending = { kind: "confirm", player: f.player, sourceUid: f.sourceUid, name: f.name };
+      state.pending = { kind: "confirm", player: asker, sourceUid: f.sourceUid, name: f.name };
       return;
     }
     return run(fixed);
   }
   if (filter && options.length === 0) return skip(); // nothing to choose: the step does nothing
   if (step.optional && f.stage === "start") {
-    state.pending = { kind: "confirm", player: f.player, sourceUid: f.sourceUid, name: f.name };
+    state.pending = { kind: "confirm", player: asker, sourceUid: f.sourceUid, name: f.name };
     return;
   }
   if (filter && f.stage !== "targeted") {
@@ -197,15 +206,45 @@ export function answerPending(state: GameState, action: Action): void {
   if (!pend) throw new Error("No pending choice");
   const f = state.frames[state.frames.length - 1];
   switch (pend.kind) {
+    case "reveal": {
+      if (action.type !== "CONFIRM") throw new Error("Press OK when you have looked");
+      break;
+    }
     case "pickFromTop": {
       if (action.type !== "RESOLVE_CHOICE") throw new Error("Choose a card or take nothing");
       if (action.uid !== undefined && !pend.options.includes(action.uid)) throw new Error("Invalid choice");
-      const top = state.players[pend.player].deck.slice(0, pend.n).map((c) => c.uid);
+      const owner = pend.deckOwner ?? pend.player;
+      const top = state.players[owner].deck.slice(0, pend.n).map((c) => c.uid);
       if (pend.keep) { // "put it on either the top or the bottom": choosing the card keeps it on top
         if (action.uid === undefined) for (const uid of top) moveCard(state, uid, "deck", "bottom");
         break;
       }
-      for (const uid of top) moveCard(state, uid, uid === action.uid ? "hand" : "deck", "bottom"); // rest to the bottom, original order
+      let left = top;
+      if (action.uid !== undefined) {
+        left = top.filter((u) => u !== action.uid);
+        const taken = state.players[owner].deck.find((c) => c.uid === action.uid) as CardInstance;
+        if (pend.to === "inkwell") {
+          moveCard(state, taken.uid, "inkwell");
+          const placed = state.players[owner].inkwell.find((c) => c.uid === taken.uid);
+          if (placed) placed.exerted = true;
+        } else if (pend.to === "top") left = top.filter((u) => u !== action.uid); // stays where it is; the rest go to the bottom below
+        else moveCard(state, taken.uid, "hand");
+        if (pend.slots && pend.to !== "top") { // one pick per slot: offer what is left for the remaining slots
+          const slots = [...pend.slots];
+          const who = { controller: pend.player, sourceUid: pend.sourceUid };
+          const i = slots.findIndex((f) => matchesCard(state, f, taken, owner, who));
+          if (i >= 0) slots.splice(i, 1);
+          const rest = state.players[owner].deck.slice(0, left.length);
+          const options = rest.filter((c) => slots.some((f) => matchesCard(state, f, c, owner, who))).map((c) => c.uid);
+          if (slots.length > 0 && options.length > 0) {
+            state.pending = { ...pend, n: left.length, options, slots };
+            return;
+          }
+        }
+      }
+      const mode = pend.rest ?? "bottom";
+      if (mode === "bottom") for (const uid of left) moveCard(state, uid, "deck", "bottom"); // rest to the bottom, original order
+      else if (mode === "shuffle") shuffle(state.players[owner].deck, state);
       break;
     }
     case "target": {
@@ -234,12 +273,15 @@ export function answerPending(state: GameState, action: Action): void {
 
 /** How many of what a step's `scale` asks for. */
 function countFor(state: GameState, f: EffectFrame, c: Count, targets: number[]): number {
+  if (c.kind === "movedPrincess") return (f.moved ?? []).some((u) => getCard(findCard(state, u)?.card.defId ?? "")?.classifications.includes("Princess")) ? 1 : 0;
+  if (c.kind === "moved") return (f.moved ?? []).length;
   if (c.kind === "healed") return f.healed ?? 0;
   if (c.kind === "previousLore") { const p = f.last?.[0] === undefined ? undefined : findCard(state, f.last[0]); return p ? getCard(p.card.defId).lore ?? 0 : 0; }
   if (c.kind === "sourceLore") { const s = findCard(state, f.sourceUid); return s ? lore(state, s.card) : 0; }
   if (c.kind === "targetDamage") return targets[0] === undefined ? 0 : findCard(state, targets[0])?.card.damage ?? 0;
   const who = { controller: f.player, sourceUid: f.sourceUid };
   let n = 0;
+  if (c.kind !== "cards") return 0;
   for (const p of [0, 1] as const) for (const x of state.players[p].play) if (matchesCard(state, c.filter, x, p, who, ["Character"])) n++;
   return n;
 }

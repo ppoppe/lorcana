@@ -75,14 +75,24 @@ export const cost = (state: GameState, card: CardInstance): number => stat(state
 /** What the player actually pays in ink: the cost minus discounts ("you pay 1 less"). Discounts never change the cost. */
 export function playPrice(state: GameState, card: CardInstance): number {
   let v = cost(state, card);
-  for (const m of modsFor(state, card, true)) if (m.kind === "discount" && !m.shift) v -= m.ink;
+  for (const m of modsFor(state, card, true)) if (m.kind === "discount" && !m.shift) v -= m.ink * discountFactor(state, card, m);
   return Math.max(0, v - playDiscount(state, card));
 }
 
 /** The player-level "next character you play costs less" discount that would apply to this card now. */
+/** A "per" discount counts something on the card owner's side; plain discounts count once. */
+function discountFactor(state: GameState, card: CardInstance, m: { per?: "ownCharacters" | "itemsInDiscard" }): number {
+  if (!m.per) return 1;
+  const p = findCard(state, card.uid)?.p;
+  if (p === undefined) return 0;
+  return m.per === "ownCharacters"
+    ? state.players[p].play.filter((x) => x.uid !== card.uid && getCard(x.defId).type === "Character").length
+    : state.players[p].discard.filter((x) => getCard(x.defId).type === "Item").length;
+}
+
 export function shiftDiscount(state: GameState, card: CardInstance): number {
   let n = 0;
-  for (const m of modsFor(state, card, true)) if (m.kind === "discount" && m.shift) n += m.ink;
+  for (const m of modsFor(state, card, true)) if (m.kind === "discount" && m.shift) n += m.ink * discountFactor(state, card, m);
   return n;
 }
 

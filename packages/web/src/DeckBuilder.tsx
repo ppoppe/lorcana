@@ -79,7 +79,8 @@ export function DeckBuilder({ deck, onClose }: { deck: SavedDeck; onClose: () =>
   const flash = (m: string): void => { setToast(m); setTimeout(() => setToast(""), 2200); };
   const change = (cid: string, delta: number): void => {
     const n = (cards[cid] ?? 0) + delta;
-    if (n > MAX_COPIES) { flash(`Only ${MAX_COPIES} copies of a card are allowed`); return; }
+    const max = implementedCards[cid]?.maxCopies ?? MAX_COPIES;
+    if (n > max) { flash(`Only ${max} cop${max === 1 ? "y" : "ies"} of this card ${max === 1 ? "is" : "are"} allowed`); return; }
     const next = { ...cards };
     if (n <= 0) delete next[cid]; else next[cid] = n;
     setCards(next);

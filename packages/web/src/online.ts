@@ -26,7 +26,12 @@ export interface Transport {
 export function redactFor(state: GameState, seat: 0 | 1): GameState {
   const s = structuredClone(state);
   const them = s.players[seat === 0 ? 1 : 0];
-  for (const zone of ["hand", "deck", "inkwell"] as const) them[zone] = them[zone].map((c) => ({ ...c, defId: "" }));
+  const p = state.pending;
+  const showHand = p?.kind === "reveal" && p.player === seat; // "reveal their hand": the viewer may see it, until the choice is answered
+  const peek = p?.kind === "pickFromTop" && p.player === seat && p.deckOwner !== undefined ? p.n : 0; // looking at the top of their deck
+  for (const zone of ["hand", "deck", "inkwell"] as const) {
+    them[zone] = them[zone].map((c, i) => (zone === "hand" && showHand) || (zone === "deck" && i < peek) ? c : { ...c, defId: "" });
+  }
   s.rngState = 0;
   return s;
 }

@@ -171,6 +171,14 @@ function planAction(state: GameState, p: 0 | 1, a: Action): Cost | undefined {
     case "PLAY_CARD": {
       const c = find(pl.hand, a.uid);
       if (!c || (a.exerted && !canEnterExerted(getCard(c.defId)))) return undefined;
+      const alt = getCard(c.defId).altPlay;
+      if (a.alt) { // play free by exerting / banishing items of yours
+        if (!alt || a.exerted || a.shiftOnto !== undefined) return undefined;
+        const items = a.alt.map((u) => find(pl.play, u));
+        if (new Set(a.alt).size !== a.alt.length || items.some((x) => !x || getCard(x.defId).type !== "Item")) return undefined;
+        if (alt.cost === "exertItems") return a.alt.length === alt.count ? mkCost(state, p, { exert: a.alt }) : undefined;
+        return a.alt.length === 1 ? FREE : undefined;
+      }
       if (a.shiftOnto !== undefined) { // Shift: pay the Shift cost instead, onto your own character with the same name
         const base = find(pl.play, a.shiftOnto);
         const shift = findKeyword(getCard(c.defId), "Shift");
@@ -189,6 +197,7 @@ function planAction(state: GameState, p: 0 | 1, a: Action): Cost | undefined {
       if (!song || !singer || getCard(song.defId).type !== "Song" || !isChar(singer)) return undefined;
       if (singValue(state, singer) < cost(state, song) || mustQuest(state, p, singer)) return undefined;
       if (state.players[other(p)].play.some((x) => hasFlag(state, x, "opponentsCantSing"))) return undefined;
+      if (state.players[0].play.concat(state.players[1].play).some((x) => hasFlag(state, x, "noSinging"))) return undefined; // Gantu
       return mkCost(state, p, { exert: [singer.uid] });
     }
     case "QUEST": {
@@ -256,6 +265,8 @@ function pendingActions(pend: PendingChoice): Action[] {
       return pend.options.map((uid): Action => ({ type: "RESOLVE_CHOICE", uid }));
     case "confirm":
       return [{ type: "CONFIRM", accept: true }, { type: "CONFIRM", accept: false }];
+    case "reveal":
+      return [{ type: "CONFIRM", accept: true }];
     case "order":
       return pend.options.map((entry): Action => ({ type: "ORDER_BAG", entry }));
   }
@@ -276,6 +287,11 @@ export function legalActions(state: GameState): Action[] {
     add({ type: "INK_CARD", uid: c.uid });
     add({ type: "PLAY_CARD", uid: c.uid });
     if (canEnterExerted(def)) add({ type: "PLAY_CARD", uid: c.uid, exerted: true });
+    if (def.altPlay) {
+      const items = pl.play.filter((x) => getCard(x.defId).type === "Item");
+      if (def.altPlay.cost === "banishItem") for (const it of items) add({ type: "PLAY_CARD", uid: c.uid, alt: [it.uid] });
+      else add({ type: "PLAY_CARD", uid: c.uid, alt: items.filter((x) => !x.exerted).slice(0, def.altPlay.count).map((x) => x.uid) });
+    }
     if (findKeyword(def, "Shift")) for (const b of pl.play) add({ type: "PLAY_CARD", uid: c.uid, shiftOnto: b.uid });
     if (def.type === "Song") for (const s of pl.play) add({ type: "SING_SONG", songUid: c.uid, singerUid: s.uid });
   }
@@ -411,7 +427,7 @@ function apply(state: GameState, action: Action): void {
 
   const price = planAction(state, p, action);
   if (!price) throw new Error(`Illegal action: ${action.type}`);
-  const discountUsed = action.type === "PLAY_CARD" && playDiscount(state, find(pl.hand, action.uid) as CardInstance) > 0;
+  const discountUsed = action.type === "PLAY_CARD" && !action.alt && playDiscount(state, find(pl.hand, action.uid) as CardInstance) > 0;
   pay(state, p, price);
 
   switch (action.type) {
@@ -426,6 +442,10 @@ function apply(state: GameState, action: Action): void {
         const type = getCard((find(pl.hand, action.uid) as CardInstance).defId).type;
         const i = state.playDiscounts.findIndex((d) => d.player === p && d.types.includes(type));
         if (i >= 0) state.playDiscounts.splice(i, 1);
+      }
+      if (action.alt && getCard((find(pl.hand, action.uid) as CardInstance).defId).altPlay?.cost === "banishItem") {
+        const it = find(pl.play, action.alt[0] as number) as CardInstance;
+        banishCard(state, p, it);
       }
       return playCard(state, p, action.uid, !!action.exerted, price.ink, action.shiftOnto);
     }

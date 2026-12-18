@@ -39,12 +39,18 @@ export function optionsFor(state: GameState, uid: number, legal: Action[]): Opti
     return m;
   };
   if (zone === "hand") {
-    const play = mine.find((a) => a.type === "PLAY_CARD" && a.shiftOnto === undefined && !a.exerted);
+    const play = mine.find((a) => a.type === "PLAY_CARD" && a.shiftOnto === undefined && !a.exerted && !a.alt);
     const price = playPrice(state, card);
     if (play) opts.push({ label: def.type === "Character" || def.type === "Item" || def.type === "Location" ? "Play" : "Cast", detail: `${price} ink`, action: play });
     else opts.push({ label: "Play", detail: price > readyInk(state, p) ? `needs ${price} ink` : "not now", off: true });
     const exerted = mine.find((a) => a.type === "PLAY_CARD" && a.exerted);
     if (exerted) opts.push({ label: "Play exerted", detail: `${price} ink`, action: exerted });
+    const alts = mine.filter((a) => a.type === "PLAY_CARD" && a.alt);
+    const altFirst = alts[0];
+    if (altFirst && altFirst.type === "PLAY_CARD" && altFirst.alt) {
+      if (altFirst.alt.length === 1) opts.push({ label: "Play free…", detail: "banish an item", targets: targetsBy((a) => (a.type === "PLAY_CARD" ? a.alt?.[0] : undefined)), prompt: `Banish which item to play ${def.fullName}?` });
+      else opts.push({ label: "Play free", detail: `exert ${altFirst.alt.length} items`, action: altFirst });
+    }
     const shifts = targetsBy((a) => (a.type === "PLAY_CARD" ? a.shiftOnto : undefined));
     if (shifts.size) opts.push({ label: "Shift onto…", targets: shifts, prompt: `Shift ${def.fullName} onto…` });
     const sing = targetsBy((a) => (a.type === "SING_SONG" ? a.singerUid : undefined));

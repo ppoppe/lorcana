@@ -106,16 +106,31 @@ export function PendingModal({ game, pend }: { game: GameView; pend: PendingChoi
         </Modal>
       );
     case "pickFromTop": {
-      const top = s.players[pend.player].deck.slice(0, pend.n);
+      const top = s.players[pend.deckOwner ?? pend.player].deck.slice(0, pend.n);
+      const where = pend.to === "inkwell" ? "put it into your inkwell facedown and exerted" : pend.to === "top" ? "put it on top of the deck" : pend.slots ? "take up to that many of the highlighted cards (tap one at a time)" : "take one of the highlighted cards";
+      const rest = pend.rest === "top" ? "the rest go back on top" : pend.rest === "shuffle" ? "the deck is shuffled afterwards" : "the rest go on the bottom";
       return (
         <Modal>
           <div className="withcard"><SourceCard state={s} uid={pend.sourceUid} w={190} /><div>
-          <h3>Look at the top {pend.keep ? "card" : `${pend.n} cards`}</h3><p>{src(pend.sourceUid)}: {pend.keep ? "keep it on top of your deck, or put it on the bottom." : "take one of the highlighted cards, or none."}</p>
-          <div className="pickrow">{top.map((c) => (
+          <h3>Look at the top {pend.keep ? "card" : `${Math.min(pend.n, top.length)} cards`}{pend.deckOwner !== undefined ? " of their deck" : ""}</h3><p>{src(pend.sourceUid)}: {pend.keep ? "keep it on top of your deck, or put it on the bottom." : `${where}, or none; ${rest}.`}</p>
+          <div className={top.length > 6 ? "pickrow wrap" : "pickrow"}>{top.map((c) => (
             <CardView key={c.uid} defId={c.defId} size={11} cls={pend.options.includes(c.uid) ? "can" : "dis"}
               onTap={pend.options.includes(c.uid) ? () => game.act({ type: "RESOLVE_CHOICE", uid: c.uid }) : undefined} />
           ))}</div>
           <div className="row"><button className="opt alt" onClick={() => game.act({ type: "RESOLVE_CHOICE" })}>{pend.keep ? "Put on the bottom" : "Take nothing"}</button></div>
+          {cancel && <div className="row">{cancel}</div>}
+          </div></div>
+        </Modal>
+      );
+    }
+    case "reveal": {
+      const hand = s.players[pend.target].hand;
+      return (
+        <Modal>
+          <div className="withcard"><SourceCard state={s} uid={pend.sourceUid} w={190} /><div>
+          <h3>Their hand</h3><p>{src(pend.sourceUid)}: {hand.length ? "this is what they are holding." : "their hand is empty."}</p>
+          <div className="pickrow wrap">{hand.map((c) => <CardView key={c.uid} defId={c.defId} size={10} />)}</div>
+          <div className="row"><button className="opt" onClick={() => game.act({ type: "CONFIRM", accept: true })}>OK</button></div>
           {cancel && <div className="row">{cancel}</div>}
           </div></div>
         </Modal>

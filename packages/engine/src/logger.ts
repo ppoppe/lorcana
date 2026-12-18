@@ -36,7 +36,7 @@ export interface BoardSummary {
 }
 
 export interface PendingSummary {
-  kind: "pickFromTop" | "target" | "confirm" | "order";
+  kind: "pickFromTop" | "target" | "confirm" | "order" | "reveal";
   source?: string; // card id (or ability name for confirm/order entries) that caused the decision
   cards?: (CardBrief & { uid: number })[]; // pickFromTop: top cards seen; target: the candidates
   entries?: { id: number; source: string; name: string }[]; // order: waiting triggers
@@ -86,7 +86,9 @@ function summarizePending(state: GameState, pend: PendingChoice): PendingSummary
     state.players[0].play.concat(state.players[1].play).find((c) => c.uid === uid);
   switch (pend.kind) {
     case "pickFromTop":
-      return { kind: pend.kind, cards: state.players[pend.player].deck.slice(0, pend.n).map(withUid) };
+      return { kind: pend.kind, cards: state.players[pend.deckOwner ?? pend.player].deck.slice(0, pend.n).map(withUid) };
+    case "reveal":
+      return { kind: pend.kind, cards: state.players[pend.target].hand.map(withUid) };
     case "target":
       return {
         kind: pend.kind, source: inPlay(pend.sourceUid)?.defId,

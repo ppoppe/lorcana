@@ -80,21 +80,52 @@ registerEffect("supportBoost", (s, c) => {
  * With nothing eligible there is no decision, so the cards just rotate to the bottom.
  */
 registerEffect("lookTopPick", (s, c) => {
-  const pl = s.players[c.player];
+  const owner = c.params.deck === "opponent" ? otherPlayer(c.player) : c.player;
+  const pl = s.players[owner];
   const n = Math.min(c.params.n, pl.deck.length);
   const who = { controller: c.player, sourceUid: c.sourceUid };
+  const filters = c.params.groups ?? c.params.take;
   const options = pl.deck.slice(0, n)
-    .filter((card) => c.params.take.some((f) => matchesCard(s, f, card, c.player, who)))
+    .filter((card) => filters.some((f) => matchesCard(s, f, card, owner, who)))
     .map((card) => card.uid);
+  const rest = c.params.rest ?? "bottom";
   if (options.length === 0) {
-    pl.deck.push(...pl.deck.splice(0, n));
+    if (rest === "bottom") pl.deck.push(...pl.deck.splice(0, n));
+    else if (rest === "shuffle") shuffle(pl.deck, s);
     return;
   }
-  s.pending = { kind: "pickFromTop", player: c.player, sourceUid: c.sourceUid, n, options };
+  s.pending = {
+    kind: "pickFromTop", player: c.player, sourceUid: c.sourceUid, n, options, rest,
+    ...(owner !== c.player ? { deckOwner: owner } : {}), ...(c.params.to ? { to: c.params.to } : {}), ...(c.params.groups ? { slots: c.params.groups } : {}),
+  };
+});
+registerEffect("revealHand", (s, c) => { s.pending = { kind: "reveal", player: c.player, sourceUid: c.sourceUid, target: otherPlayer(c.player) }; });
+registerEffect("discardToBottom", (s, c) => { for (const uid of c.targets) if (findCard(s, uid)?.zone === "discard") moveCard(s, uid, "deck", "bottom"); });
+registerEffect("millDeck", (s, c) => {
+  const p = c.params.who === "self" ? c.player : otherPlayer(c.player);
+  for (let i = 0; i < c.params.n; i++) { const top = s.players[p].deck[0]; if (top) moveCard(s, top.uid, "discard"); }
+});
+registerEffect("drawOpponent", (s, c) => draw(s, otherPlayer(c.player), c.params.n));
+/** Ink Geyser: everyone exerts their whole inkwell, then anyone with more than 3 inkwell cards returns random ones to hand until 3 remain. */
+registerEffect("inkGeyser", (s) => {
+  for (const p of [0, 1] as const) {
+    const pl = s.players[p];
+    for (const i of pl.inkwell) i.exerted = true;
+    while (pl.inkwell.length > 3) {
+      const pick = pl.inkwell[Math.floor(nextFloat(s) * pl.inkwell.length)] as (typeof pl.inkwell)[number];
+      moveCard(s, pick.uid, "hand");
+    }
+  }
 });
 
 registerEffect("exert", (s, c) => {
-  for (const uid of c.targets) { const t = locate(s, uid); if (t) t.card.exerted = true; }
+  for (const uid of c.targets) {
+    const t = locate(s, uid);
+    if (!t) continue;
+    const was = t.card.exerted;
+    t.card.exerted = true;
+    if (!was) emit(s, { kind: "exerted", player: t.p, uid, defId: t.card.defId, cardType: getCard(t.card.defId).type }, t.card);
+  }
 });
 
 /** "Each opponent loses N lore." */
@@ -137,7 +168,7 @@ registerEffect("playFree", (s, c) => {
   for (const uid of c.targets) {
     if (findCard(s, uid)?.zone !== "hand" && findCard(s, uid)?.zone !== "inkwell") continue;
     if (findCard(s, uid)?.zone === "inkwell") moveCard(s, uid, "hand"); // Pongo: from the inkwell
-    playCard(s, c.player, uid, false, 0);
+    playCard(s, findCard(s, uid)?.p ?? c.player, uid, false, 0); // each player plays their own card (Hercules)
     if (c.params.rush) addModifier(s, uid, c.sourceUid, { kind: "keyword", keyword: { kind: "Rush" } }, { until: "endOfTurn" });
     if (c.params.banishAtEnd) addModifier(s, uid, c.sourceUid, { kind: "flag", flag: "banishAtEnd" }, { until: "endOfTurn" });
   }
