@@ -8,14 +8,13 @@ import type {
   CardInstance, Condition, Expiry, FlagName, GameState, Keyword, Mod, StatName, StaticEffect,
 } from "./types";
 
-const isChar = (c: CardInstance): boolean => getCard(c.defId).type === "Character";
 
 /** `statics: false` skips static abilities (used inside conditions so they cannot recurse). */
 function modsFor(state: GameState, card: CardInstance, statics: boolean): Mod[] {
   const out: Mod[] = [];
   for (const m of state.modifiers) if (m.uid === card.uid) out.push(m.mod);
   const here = locate(state, card.uid);
-  if (!statics || !here || !isChar(card)) return out;
+  if (!statics || !here) return out;
   const name = getCard(card.defId).name;
   for (const p of [0, 1] as const) {
     for (const src of state.players[p].play) {

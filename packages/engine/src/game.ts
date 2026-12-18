@@ -2,7 +2,7 @@ import { getCard } from "./registry";
 import { advance, answerPending, emit, startAbility, startAction } from "./resolver";
 import { shuffle } from "./rng";
 import { actionCost, cost, expireModifiers, getKeyword, hasFlag, hasKeyword, lore, strength, willpower } from "./derived";
-import { findKeyword, other } from "./util";
+import { findCard, findKeyword, other } from "./util";
 import type {
   Action, CardDefinition, CardInstance, GameState, PendingChoice, PlayerState,
 } from "./types";
@@ -71,8 +71,7 @@ function startTurn(state: GameState, skipDraw: boolean): void {
   for (const c of pl.inkwell) c.exerted = false;
   pl.inkedThisTurn = false;
   for (const c of pl.play) { // Set: locations gain lore
-    const def = getCard(c.defId);
-    if (def.type === "Location" && def.lore) gainLore(state, p, def.lore);
+    if (getCard(c.defId).type === "Location") gainLore(state, p, lore(state, c)); // Set: derived lore
   }
   if (!skipDraw && state.phase !== "gameOver") draw(state, p, 1);
 }
@@ -194,18 +193,48 @@ export function legalActions(state: GameState): Action[] {
   return out;
 }
 
-/** Remove a card from play to its owner's discard; characters leave a banished location. */
+/**
+ * Move a card (from any zone) to another zone of its owner. Leaving play drops its modifiers and
+ * frees characters at a location; the card comes back fresh (ready, undamaged, dry).
+ */
+export function moveCard(
+  state: GameState, uid: number, to: "hand" | "discard" | "deck" | "inkwell", position: "top" | "bottom" = "top",
+): CardInstance | undefined {
+  const f = findCard(state, uid);
+  if (!f) return undefined;
+  const pl = state.players[f.p];
+  pl[f.zone] = pl[f.zone].filter((x) => x.uid !== uid);
+  if (f.zone === "play") {
+    for (const x of pl.play) if (x.atLocation === uid) x.atLocation = null;
+    state.modifiers = state.modifiers.filter((m) => m.uid !== uid);
+  }
+  const fresh: CardInstance = { ...f.card, exerted: false, damage: 0, dry: true, atLocation: null };
+  if (to === "deck" && position === "top") pl.deck.unshift(fresh);
+  else pl[to].push(fresh);
+  return fresh;
+}
+
+/** Banish: play -> discard, then tell watchers. */
 export function banishCard(state: GameState, p: 0 | 1, c: CardInstance, inChallenge = false): void {
-  const pl = state.players[p];
-  pl.play = pl.play.filter((x) => x.uid !== c.uid);
-  for (const x of pl.play) if (x.atLocation === c.uid) x.atLocation = null;
-  state.modifiers = state.modifiers.filter((m) => m.uid !== c.uid);
-  pl.discard.push({ ...c, exerted: false, damage: 0, dry: true, atLocation: null });
+  moveCard(state, c.uid, "discard");
   emit(state, { kind: "banished", player: p, uid: c.uid, defId: c.defId, cardType: getCard(c.defId).type, inChallenge }, c);
 }
 
-export function banishIfDead(state: GameState, p: 0 | 1, c: CardInstance, inChallenge = false): void {
-  if (c.damage >= willpower(state, c)) banishCard(state, p, c, inChallenge);
+/** All damage goes through here: Resist reduces it. */
+export function dealDamage(state: GameState, card: CardInstance, n: number): void {
+  const resist = getKeyword(state, card, "Resist")?.value ?? 0;
+  card.damage += Math.max(0, n - resist);
+}
+
+/** Game-state check (Comprehensive Rules 1.9): banish anything with damage >= willpower. */
+export function checkGameState(state: GameState, inChallenge = false): void {
+  for (const p of [state.active, other(state.active)]) {
+    const dead = state.players[p].play.filter((c) => {
+      const t = getCard(c.defId).type;
+      return (t === "Character" || t === "Location") && c.damage >= willpower(state, c);
+    });
+    for (const c of dead) banishCard(state, p, c, inChallenge);
+  }
 }
 
 /** Pure reducer: returns a new state, throws on an illegal action. */
@@ -244,8 +273,7 @@ function apply(state: GameState, action: Action): void {
     case "INK_CARD": {
       const c = find(pl.hand, action.uid);
       if (!c || pl.inkedThisTurn || !getCard(c.defId).inkable) throw new Error("Cannot ink");
-      pl.hand = pl.hand.filter((x) => x.uid !== c.uid);
-      pl.inkwell.push({ ...c, exerted: false });
+      moveCard(state, c.uid, "inkwell");
       pl.inkedThisTurn = true;
       return;
     }
@@ -300,10 +328,9 @@ function apply(state: GameState, action: Action): void {
       const toDefender = strength(state, a) + challenger; // damage is simultaneous
       const toAttacker = strength(state, d);
       emit(state, { kind: "challenged", player: p, uid: a.uid, defId: a.defId, cardType: "Character", target: d.uid }, a);
-      d.damage += toDefender;
-      a.damage += toAttacker;
-      banishIfDead(state, p, a, true);
-      banishIfDead(state, o, d, true);
+      dealDamage(state, d, toDefender);
+      dealDamage(state, a, toAttacker);
+      checkGameState(state, true);
       return;
     }
     case "MOVE_TO_LOCATION": {

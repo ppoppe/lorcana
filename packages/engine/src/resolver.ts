@@ -10,6 +10,7 @@
  */
 import { getCard, getEffect } from "./registry";
 import { conditionHolds, hasKeyword } from "./derived";
+import { checkGameState, moveCard } from "./game";
 import { findCard, other } from "./util";
 import type {
   AbilityTrigger, Action, BagEntry, CardInstance, EffectFrame, EffectStep, GameEvent,
@@ -106,6 +107,7 @@ export function emit(state: GameState, ev: GameEvent, subject: CardInstance): vo
 /** Run resolution until it needs an answer, or there is nothing left to resolve. */
 export function advance(state: GameState): void {
   for (let i = 0; i < MAX_STEPS; i++) {
+    if (state.phase !== "gameOver") checkGameState(state);
     if (state.pending || state.phase === "gameOver") return;
     const top = state.frames[state.frames.length - 1];
     if (top) runStep(state, top);
@@ -181,10 +183,8 @@ export function answerPending(state: GameState, action: Action): void {
     case "pickFromTop": {
       if (action.type !== "RESOLVE_CHOICE") throw new Error("Choose a card or take nothing");
       if (action.uid !== undefined && !pend.options.includes(action.uid)) throw new Error("Invalid choice");
-      const pl = state.players[pend.player];
-      const top = pl.deck.splice(0, pend.n);
-      pl.hand.push(...top.filter((c) => c.uid === action.uid));
-      pl.deck.push(...top.filter((c) => c.uid !== action.uid)); // rest to the bottom, original order
+      const top = state.players[pend.player].deck.slice(0, pend.n).map((c) => c.uid);
+      for (const uid of top) moveCard(state, uid, uid === action.uid ? "hand" : "deck", "bottom"); // rest to the bottom, original order
       break;
     }
     case "target": {

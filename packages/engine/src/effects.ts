@@ -1,4 +1,4 @@
-import { banishCard, banishIfDead, draw, gainLore } from "./game";
+import { banishCard, dealDamage, draw, gainLore, moveCard } from "./game";
 import { getCard, registerEffect } from "./registry";
 import { addModifier, strength } from "./derived";
 import { findCard, locate } from "./util";
@@ -12,8 +12,7 @@ registerEffect("gainLore", (s, c) => gainLore(s, c.player, num(c.params.n)));
 registerEffect("damage", (s, c) => {
   const t = c.targetUid === undefined ? undefined : locate(s, c.targetUid);
   if (!t) return;
-  t.card.damage += num(c.params.n);
-  banishIfDead(s, t.p, t.card);
+  dealDamage(s, t.card, num(c.params.n));
 });
 registerEffect("heal", (s, c) => {
   const t = c.targetUid === undefined ? undefined : locate(s, c.targetUid);
@@ -79,17 +78,10 @@ registerEffect("ready", (s, c) => {
 /** Discard the chosen card from a hand. */
 registerEffect("discard", (s, c) => {
   const f = c.targetUid === undefined ? undefined : findCard(s, c.targetUid);
-  if (!f || f.zone !== "hand") return;
-  const pl = s.players[f.p];
-  pl.hand = pl.hand.filter((x) => x.uid !== f.card.uid);
-  pl.discard.push(f.card);
+  if (f?.zone === "hand") moveCard(s, f.card.uid, "discard");
 });
 
 /** Return the source card from the discard to its owner's hand ("return this card to your hand"). */
 registerEffect("returnToHand", (s, c) => {
-  const f = findCard(s, c.sourceUid);
-  if (!f || f.zone !== "discard") return;
-  const pl = s.players[f.p];
-  pl.discard = pl.discard.filter((x) => x.uid !== f.card.uid);
-  pl.hand.push(f.card);
+  if (findCard(s, c.sourceUid)?.zone === "discard") moveCard(s, c.sourceUid, "hand");
 });
