@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3.1b Tap flow mockup</title>
+<style>
+:root{--Amber:#e8a817;--Amethyst:#7a4bb0;--Emerald:#2f9e55;--Ruby:#d12f35;--Sapphire:#2a7fd0;--Steel:#8895a2}
+*{box-sizing:border-box;margin:0}
+body{background:#111;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;min-height:100vh;font:13px -apple-system,system-ui,sans-serif;color:#eee}
+.note{position:fixed;top:6px;left:8px;color:#888;font-size:11px}
+#board{width:1180px;height:820px;background:radial-gradient(ellipse at 50% 50%,#26364f,#121a26);position:relative;overflow:hidden;border-radius:18px;
+ display:grid;grid-template-rows:26px 1fr 46px 1fr 112px;padding:0 10px}
+/* one player's mat: big play area + inkwell strip on one side, lore/deck/discard column on the other */
+.mat{display:grid;gap:8px;padding:4px 0;min-height:0}
+.me{grid-template-columns:1fr 132px;grid-template-rows:1fr 74px}
+.opp{grid-template-columns:1fr 132px;grid-template-rows:74px 1fr}   /* flipped top-to-bottom only, so both players' columns line up on the right */
+.box{border:2px solid #ffffff55;border-radius:14px;background:#ffffff0a;position:relative;display:flex;align-items:center;gap:8px;padding:8px 12px;min-width:0}
+.box>.lbl{position:absolute;left:12px;top:-8px;background:#18212e;padding:0 6px;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#7f90a8}
+.col{display:grid;gap:8px;grid-template-rows:1.1fr 1fr 1fr}
+.me .play{grid-area:1/1}.me .ink{grid-area:2/1}.me .col{grid-area:1/2/3/3}
+.opp .col{grid-area:1/2/3/3}.opp .ink{grid-area:1/1}.opp .play{grid-area:2/1}
+.opp .box{border-color:#ffffff3a}
+.box.play{justify-content:center}
+.who{font-weight:700;font-size:14px}.sub{color:#8a97a8;font-size:11px}
+/* lore */
+.lorebox{flex-direction:column;justify-content:center;gap:2px}
+.lorebig{font:800 30px/1 system-ui;color:#f3c54a}.lorebig small{font-size:13px;color:#8a97a8;font-weight:600}
+.bar{width:100%;height:8px;background:#26323f;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:#f3c54a}
+.pilebox{flex-direction:column;justify-content:center;gap:2px;text-align:center}
+.pilebox b{font-size:18px}
+.stackp{position:relative;width:48px;height:62px}
+.stackp .card{position:absolute;width:48px;height:62px;padding:0}
+/* mid strip */
+.mid{display:flex;align-items:center;justify-content:space-between;padding:0 6px;position:relative}
+.phase{color:#9fb0c6}.phase b{color:#fff}
+.prompt{background:#000b;border:1px solid #999;padding:6px 14px;border-radius:20px}
+.btn{background:#2a7fd0;border:0;color:#fff;font:600 14px system-ui;padding:0 20px;border-radius:12px;height:40px}
+.btn.ghost{background:#2b3747}.btn.hint{background:#43366a}
+.hintpop{position:absolute;right:0;bottom:50px;width:290px;background:#241d38;border:1px solid #6a58a8;border-radius:12px;padding:10px;font-size:12px;line-height:1.7;z-index:5;box-shadow:0 8px 24px #000a}
+.hintpop b{color:#c9b6ff}.sc{float:right;color:#9be3b0;font-variant-numeric:tabular-nums}
+/* hands */
+.opphand{display:flex;justify-content:center;align-items:center;gap:4px;height:26px}
+.opphand i{width:16px;height:22px;border-radius:3px;background:linear-gradient(160deg,#3a5784,#1a2a46);border:1px solid #6f8fc0}
+.opphand span{color:#8a97a8;font-size:11px;margin-right:6px}
+.hand{display:flex;justify-content:center;align-items:flex-end;height:112px;margin-bottom:-26px;gap:0}
+.hand .card{margin:0 -4px}
+/* card */
+.card{--c:var(--Amber);width:78px;height:108px;border-radius:8px;background:linear-gradient(160deg,color-mix(in srgb,var(--c) 70%,#fff 10%),color-mix(in srgb,var(--c) 55%,#000));border:2px solid color-mix(in srgb,var(--c) 40%,#000);position:relative;flex:none;padding:4px;display:flex;flex-direction:column;box-shadow:0 3px 8px #0008;transition:transform .15s}
+.card .cost{position:absolute;left:-6px;top:-6px;width:24px;height:24px;border-radius:50%;background:#162338;border:2px solid #dfe8f5;font:700 13px/20px system-ui;text-align:center}
+.card .art{margin:16px 0 3px;flex:1;border-radius:4px;background:repeating-linear-gradient(135deg,#0002 0 6px,#0000 6px 12px),#0003;display:grid;place-items:center;font-size:24px}
+.card .nm{font:700 9px/1.1 system-ui;text-shadow:0 1px 2px #000a;background:#0006;padding:2px 3px;border-radius:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .kw{font-size:7.5px;opacity:.9;min-height:10px;padding:1px;white-space:nowrap;overflow:hidden}
+.card .stats{display:flex;justify-content:space-between;font:700 10px system-ui}.card .stats b{background:#0007;border-radius:4px;padding:0 4px}
+.card .lore-b{position:absolute;right:-5px;top:24px;background:#f3c54a;color:#432;font:700 11px/18px system-ui;width:18px;height:18px;border-radius:4px;text-align:center}
+.card .dmg{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);background:#c01818;border:2px solid #fff;border-radius:50%;width:24px;height:24px;font:700 12px/20px system-ui;text-align:center}
+.card.exerted{transform:rotate(90deg);margin:0 15px}
+.card.wet::after{content:"💧";position:absolute;right:2px;bottom:12px;font-size:10px}
+.card.sel{outline:3px solid #fff;transform:translateY(-10px);box-shadow:0 0 18px #fff9;z-index:2}
+.card.tgt{outline:3px solid #ff5a5a;box-shadow:0 0 16px #f55a}
+.card.can{outline:2px solid #6ee7a0}
+.card.back{background:linear-gradient(160deg,#3a5784,#1a2a46);border-color:#0b1424}
+.card.back::after{content:"";position:absolute;inset:12px 10px;border:2px solid #7f9fd0;border-radius:50%;opacity:.5}
+.hand .card{width:88px;height:122px}
+.inkcards{display:flex;gap:4px;align-items:center}
+.inkcards i{width:26px;height:36px;border-radius:4px;background:linear-gradient(160deg,#3a5784,#1a2a46);border:1px solid #6f8fc0;display:block}
+.inkcards i.ex{transform:rotate(90deg);opacity:.5;margin:0 5px}
+.inkcount{margin-left:auto;text-align:right}.inkcount b{font-size:20px}
+.legend{position:absolute;left:12px;bottom:4px;font-size:10px;color:#7d8da3;display:flex;gap:12px;z-index:9}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;margin-right:4px;border-radius:2px;vertical-align:-1px}
+.l1::before{border:2px solid #fff}.l2::before{border:2px solid #ff5a5a}.l3::before{border:2px solid #6ee7a0}
+
+.steps{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:1180px}
+.steps button{background:#222b38;color:#cfd8e6;border:1px solid #3a4658;border-radius:8px;padding:8px 12px;font:600 12px system-ui}
+.steps button.on{background:#2a7fd0;color:#fff;border-color:#2a7fd0}
+.caption{max-width:1180px;color:#a9b6c8;font-size:13px;line-height:1.5;text-align:center;min-height:40px}
+.dim{filter:brightness(.45) saturate(.6)}
+.scrim{position:absolute;inset:0;background:#0009;z-index:20;display:grid;place-items:center}
+.sheet{position:absolute;z-index:30;background:#1b2535;border:1px solid #5b6d88;border-radius:14px;padding:6px;display:flex;flex-direction:column;gap:4px;min-width:190px;box-shadow:0 10px 30px #000b}
+.sheet .opt{display:flex;justify-content:space-between;align-items:center;gap:14px;background:#2a7fd0;color:#fff;border-radius:10px;height:44px;padding:0 14px;font:600 14px system-ui}
+.sheet .opt.alt{background:#2f3d52}.sheet .opt.off{background:#242c38;color:#6d7a8c}
+.sheet .opt small{font-weight:500;opacity:.85}
+.sheet::after{content:"";position:absolute;left:50%;bottom:-8px;width:14px;height:14px;background:#1b2535;border-right:1px solid #5b6d88;border-bottom:1px solid #5b6d88;transform:translateX(-50%) rotate(45deg)}
+.sheet.below::after{bottom:auto;top:-8px;transform:translateX(-50%) rotate(225deg)}
+.modal{background:#1b2535;border:1px solid #5b6d88;border-radius:18px;padding:18px 22px;min-width:360px;box-shadow:0 14px 40px #000c;text-align:center}
+.modal h3{font-size:17px;margin-bottom:4px}.modal p{color:#9fb0c6;margin-bottom:14px}
+.modal .row{display:flex;gap:10px;justify-content:center}
+.modal .opt{background:#2a7fd0;color:#fff;border-radius:10px;height:46px;padding:0 22px;font:600 14px/46px system-ui}.modal .opt.alt{background:#2f3d52}
+.banner{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:25;display:flex;align-items:center;gap:14px;background:#000d;border:1px solid #ff8a8a;border-radius:24px;padding:6px 8px 6px 18px;font-size:14px}
+.banner .cancel{background:#3a2a2a;color:#fff;border-radius:16px;padding:8px 16px;font:600 13px system-ui}
+.inspect{display:flex;gap:22px;align-items:center}
+.big{width:250px;height:350px;font-size:260%}
+.big .nm{font-size:20px}.big .kw{font-size:13px}.big .stats{font-size:20px}.big .cost{width:44px;height:44px;font-size:24px;line-height:40px;left:-12px;top:-12px}
+.big .art{font-size:90px;margin-top:36px}.big .lore-b{width:32px;height:32px;line-height:32px;font-size:18px;top:50px}
+.rules{width:300px;background:#1b2535;border-radius:14px;padding:16px;font-size:14px;line-height:1.5;text-align:left}.rules b{color:#f3c54a}
+.pickrow{display:flex;gap:14px;margin:6px 0 16px;justify-content:center}
+.pickrow .card{width:96px;height:132px}
+.pickrow .card.dis{opacity:.35}
+.pill{background:#33425a;border-radius:12px;padding:2px 10px;font-size:12px;margin-left:6px}
+.hintpop{position:absolute;right:10px;top:50%;margin-top:-70px;width:300px;background:#241d38;border:1px solid #6a58a8;border-radius:12px;padding:10px;font-size:12px;line-height:1.7;z-index:5;box-shadow:0 8px 24px #000a}
+.hintpop b{color:#c9b6ff}
+</style></head><body>
+<div class="note">Mockup 3.1b · tap flow. Pick a step below the board.</div>
+<div id="board" style="position:relative">
+  <div class="opphand" id="oppHand"></div>
+
+  <div class="mat opp">
+    <div class="box play" id="oppPlay"><span class="lbl">Opponent play area</span></div>
+    <div class="box ink"><span class="lbl">Opp inkwell</span><div class="inkcards" id="oppInk"></div><div class="inkcount"><b>6</b><br><span class="sub">ink · 6 ready</span></div></div>
+    <div class="col">
+      <div class="box lorebox"><span class="who">Bot · Aggro</span><div class="lorebig">9<small> / 20</small></div><div class="bar"><i style="width:45%"></i></div></div>
+      <div class="box pilebox"><span class="lbl">Deck</span><div class="stackp"><div class="card back" style="top:4px"></div><div class="card back" style="top:2px"></div><div class="card back"></div></div><b>41</b></div>
+      <div class="box pilebox"><span class="lbl">Discard</span><div class="stackp"><div class="card" style="--c:var(--Ruby)"></div></div><b>3</b></div>
+    </div>
+  </div>
+
+  <div class="mid">
+    <span class="phase">Turn 6 · <b>Your turn</b> · 4 of 5 ink ready</span>
+    <span class="prompt" id="prompt" style="visibility:hidden">&nbsp;</span>
+    <span style="display:flex;gap:8px"><button class="btn hint">💡 Hint</button><button class="btn ghost">Undo</button><button class="btn">Pass turn</button></span>
+      </div>
+
+  <div class="mat me">
+    <div class="box play" id="myPlay"><span class="lbl">Your play area</span></div>
+    <div class="box ink"><span class="lbl">Your inkwell</span><div class="inkcards" id="myInk"></div><div class="inkcount"><b>5</b><br><span class="sub">ink · 4 ready</span></div></div>
+    <div class="col">
+      <div class="box lorebox"><span class="who">You</span><div class="lorebig">7<small> / 20</small></div><div class="bar"><i style="width:35%"></i></div></div>
+      <div class="box pilebox"><span class="lbl">Deck</span><div class="stackp"><div class="card back" style="top:4px"></div><div class="card back" style="top:2px"></div><div class="card back"></div></div><b>41</b></div>
+      <div class="box pilebox"><span class="lbl">Discard</span><div class="stackp"><div class="card" style="--c:var(--Amethyst)"></div></div><b>2</b></div>
+    </div>
+  </div>
+
+  <div class="hand" id="hand"></div>
+  <div class="legend"><span class="l1">selected</span><span class="l2">valid target</span><span class="l3">can act</span><span>💧 wet (can't quest/challenge yet)</span><span>rotated = exerted</span></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+function card(o){const c=document.createElement('div');c.className='card '+(o.cls||'');c.dataset.n=o.n;c.style.setProperty('--c',`var(--${o.ink})`);
+ c.innerHTML=`<div class="cost">${o.cost}</div><div class="art">${o.em}</div><div class="nm">${o.n}</div><div class="kw">${o.kw||'&nbsp;'}</div>
+ ${o.s!=null?`<div class="stats"><b>⚔${o.s}</b><b>🛡${o.w}</b></div>`:''}${o.l?`<div class="lore-b">${o.l}</div>`:''}${o.d?`<div class="dmg">${o.d}</div>`:''}`;return c}
+$('oppHand').innerHTML='<span>Opponent hand · 5</span>'+'<i></i>'.repeat(5)
+for(const [id,n,ex] of [['oppInk',6,0],['myInk',5,1]])for(let i=0;i<n;i++){const e=document.createElement('i');if(i>=n-ex)e.className='ex';$(id).append(e)}
+const A=(id,list)=>list.forEach(o=>$(id).append(card(o)));
+A('oppPlay',[{n:'Sneezy',ink:'Amethyst',cost:2,s:2,w:3,l:1,em:'🤧',kw:'Evasive',cls:'tgt'},
+ {n:'Violet Parr',ink:'Amethyst',cost:3,s:2,w:4,l:2,em:'🛡',kw:'Resist 1',cls:'exerted',d:1},
+ {n:'Negaduck',ink:'Ruby',cost:4,s:4,w:4,l:2,em:'🦆',kw:'Challenger +2',cls:'tgt',d:2},
+ {n:'Happy',ink:'Amethyst',cost:3,s:2,w:3,l:1,em:'😄'},
+ {n:'Mickey',ink:'Ruby',cost:4,s:3,w:4,l:2,em:'🐭',kw:'Rush'},
+ {n:'Daisy Duck',ink:'Ruby',cost:2,s:1,w:3,l:1,em:'🦆'},
+ {n:'LeFou',ink:'Ruby',cost:3,s:2,w:2,l:1,em:'🍺',cls:'exerted'},
+ {n:'The Bridge',ink:'Amethyst',cost:2,em:'🌉',kw:'Location'}]);
+A('myPlay',[{n:'Mirage',ink:'Ruby',cost:5,s:4,w:5,l:2,em:'🦹',kw:'Rush',cls:'sel'},
+ {n:'Dash Parr',ink:'Ruby',cost:3,s:3,w:2,l:2,em:'💨',kw:'Evasive',cls:'can'},
+ {n:'Frozone',ink:'Amethyst',cost:3,s:2,w:3,l:1,em:'🧊',cls:'exerted',d:1},
+ {n:'Super Suit',ink:'Ruby',cost:2,em:'🦺',kw:'Item'},
+ {n:'Sleepy',ink:'Amethyst',cost:1,s:1,w:3,l:1,em:'😴',cls:'can'},
+ {n:'Jack-Jack',ink:'Ruby',cost:2,s:1,w:2,l:1,em:'👶',cls:'exerted'},
+ {n:'Mrs. Incredible',ink:'Ruby',cost:4,s:3,w:4,l:2,em:'🤸',cls:'can'},
+ {n:'Goofy',ink:'Amethyst',cost:2,s:1,w:3,l:1,em:'👻',cls:'wet'}]);
+A('hand',[{n:'Elinor',ink:'Ruby',cost:6,s:5,w:6,l:2,em:'🐻',kw:'Bodyguard'},
+ {n:'Frozone',ink:'Amethyst',cost:4,s:3,w:4,l:2,em:'❄️',kw:'Challenger +1',cls:'can'},
+ {n:'Hero Work',ink:'Ruby',cost:3,em:'⚡',kw:'Action',cls:'can'},
+ {n:"Mushu's Rocket",ink:'Ruby',cost:2,em:'🚀',kw:'Action',cls:'can'},
+ {n:'Rabbit',ink:'Amethyst',cost:6,s:4,w:5,l:2,em:'🐇'},
+ {n:'Inner Strength',ink:'Amethyst',cost:2,em:'💪',kw:'Action'}]);
+</script><div class="steps" id="steps"></div><div class="caption" id="cap"></div>
+<script>
+const B=$('board');
+const q=(sel,n)=>[...B.querySelectorAll(sel+'[data-n="'+n+'"]')];
+const inHand=n=>q('#hand .card',n)[0], inMy=n=>q('#myPlay .card',n)[0], inOpp=n=>q('#oppPlay .card',n)[0];
+function pos(el,where){const b=B.getBoundingClientRect(),r=el.getBoundingClientRect();return {x:(r.left+r.width/2-b.left)*(1180/b.width),top:(r.top-b.top),bot:(r.bottom-b.top)}}
+function sheet(el,opts,below){const p=pos(el);const d=document.createElement('div');d.className='sheet'+(below?' below':'');
+ d.innerHTML=opts.map(o=>`<div class="opt ${o[2]||''}"><span>${o[0]}</span><small>${o[1]||''}</small></div>`).join('');
+ B.append(d);const w=d.offsetWidth,h=d.offsetHeight;d.style.left=(p.x-w/2)+'px';d.style.top=below?(p.bot+14)+'px':(p.top-h-14)+'px';}
+function banner(t){const d=document.createElement('div');d.className='banner';d.innerHTML=t+'<span class="cancel">Cancel</span>';B.append(d)}
+function modal(h){const s=document.createElement('div');s.className='scrim';s.innerHTML='<div class="modal">'+h+'</div>';B.append(s)}
+function reset(){B.querySelectorAll('.sheet,.scrim,.banner,.hintpop').forEach(e=>e.remove());
+ B.querySelectorAll('.card').forEach(c=>c.classList.remove('sel','tgt','can','dim'));$('prompt').style.visibility='hidden'}
+const can=(...els)=>els.forEach(e=>e.classList.add('can'));
+const STEPS=[
+['1 · Idle: what can I do?',()=>{can(inHand('Frozone'),inHand('Hero Work'),inHand("Mushu's Rocket"),inHand('Elinor'),inMy('Dash Parr'),inMy('Sleepy'),inMy('Mrs. Incredible'));},
+ 'Green outline = this card has at least one legal action right now (from legalActions()). A card with no outline does nothing when tapped (a brief toast gives the reason, such as 'Not enough ink'); long-press still zooms it. Elinor is outlined because she can be inked even though she costs too much to play.'],
+['2 · Tap a hand card',()=>{const c=inHand('Frozone');c.classList.add('sel');sheet(c,[['Play','4 ink'],['Add to inkwell','inkable'],['Shift onto…','not available','off'],['🔍 Details','or long-press','alt']])},
+ 'The card lifts and a small sheet appears above it, listing only what the engine says is legal (PLAY_CARD, INK_CARD, ...). Unavailable options are greyed with a reason instead of missing, so the player learns why. Big 44pt buttons; tapping elsewhere closes it.'],
+['3 · Tap a board character',()=>{const c=inMy('Mirage');c.classList.add('sel');sheet(c,[['Quest','+2 lore'],['Challenge…','pick a target','alt'],['Move to location…','','off'],['🔍 Details','or long-press','alt']],true)},
+ 'Same pattern on the board, and the sheet opens below the card because there is more room. Actions come straight from the legal list. Always two taps, even with a single legal action, so no accidental quests. Details sits at the bottom of every sheet.'],
+['4 · Pick a target',()=>{inMy('Mirage').classList.add('sel');inOpp('Sneezy').classList.add('tgt');inOpp('Negaduck').classList.add('tgt');
+  B.querySelectorAll('#oppPlay .card:not(.tgt), #myPlay .card:not(.sel)').forEach(c=>c.classList.add('dim'));banner('Mirage challenges… tap a red target')},
+ 'Challenge (or any targeted effect) switches the board into target mode: legal targets glow red, everything else dims, and a banner explains what is being chosen. Tap a target to commit it; Cancel or tapping empty space backs out. Evasive, Bodyguard and Ward are already filtered by the engine, so the player cannot pick an illegal target.'],
+['5 · "You may" confirm',()=>{modal('<h3>Mirage Super Recruiter</h3><p>You may draw a card.</p><div class="row"><div class="opt">Yes, draw</div><div class="opt alt">No thanks</div></div>')},
+ 'The engine\'s pending choice of kind confirm. Blocks the board until answered, names the source card, and offers exactly two buttons.'],
+['6 · Look at top of deck',()=>{modal('<h3>Look at the top 4 cards</h3><p>Take one character (or none).</p><div class="pickrow" id="pk"></div><div class="row"><div class="opt alt">Take nothing</div></div>');
+  [['Rex','Emerald',3,'🦖',1],['Pluto','Amber',2,'🐶',1],['Safety Rope','Emerald',1,'🪢',0],['Chip','Amber',2,'🐿',1]].forEach(([n,i,c,e,ch],k)=>{const x=card({n,ink:i,cost:c,em:e,s:ch?2:null,w:3,l:1,cls:ch?'can':'dis'});$('pk').append(x)})},
+ 'pickFromTop choice: shows the revealed cards, highlights the ones you may take, dims the rest. Tap a card to take it, or choose Take nothing. The same screen works for any "look at the top N" effect.'],
+['7 · Order triggers',()=>{modal('<h3>Two abilities triggered</h3><p>Choose which resolves first.</p><div class="row" style="flex-direction:column"><div class="opt">Sleepy · Draw a card<span class="pill">1</span></div><div class="opt">Mickey Mouse · Gain 1 lore<span class="pill">2</span></div></div>')},
+ 'The engine\'s bag ordering. Only shown when there is a real choice (two or more of your own triggers at once); single triggers resolve automatically.'],
+['8 · Inspect (long-press)',()=>{const c=inHand('Elinor').cloneNode(true);c.classList.add('big');c.classList.remove('can');
+  modal('<div class="inspect"><div id="bigc"></div><div class="rules"><b>Elinor · Bespelled Queen</b><br>Cost 6 · 5 ⚔ / 6 🛡 · 2 lore<br><br><b>Bodyguard</b><br>This character may enter play exerted. An opposing character who challenges one of your characters must choose one with Bodyguard if able.<br><br><span style="color:#7d8da3">Tap anywhere to close</span></div></div>');$('bigc').append(c)},
+ 'Long-press any card, including opponent cards and discard piles, for a large view with its rules. Works with the CSS card now and with real art later.'],
+['9 · Bot Hint',()=>{inMy('Mirage').classList.add('sel');const d=document.createElement('div');d.className='hintpop';d.innerHTML='<b>Bot Hint</b> <span style="color:#8a97a8">(Aggro script)</span><br>Challenge Mirage → Sneezy <span class="sc">+8.4</span><br>Quest Dash Parr <span class="sc">+5.1</span><br>Play Frozone <span class="sc">+3.0</span><br><span style="color:#8a97a8">Pass turn <span class="sc">0.0</span></span>';B.append(d);
+  q('#oppPlay .card','Sneezy')[0].classList.add('tgt');inMy('Mirage').style.outline='3px solid #c9b6ff';},
+ 'Hint is off by default. When toggled, the top-scored action is outlined in purple on the board and the ranked list floats at the side. It never plays for you; it is a suggestion (mockup shown fully; this is the 3.1d detail).']
+];
+const st=$('steps');STEPS.forEach((s,i)=>{const b=document.createElement('button');b.textContent=s[0];b.onclick=()=>go(i);st.append(b)});
+function go(i){reset();B.querySelectorAll('.card').forEach(c=>c.style.outline='');STEPS[i][1]();$('cap').textContent=STEPS[i][2];[...st.children].forEach((b,k)=>b.classList.toggle('on',k===i))}
+go(0);
+</script></body></html>

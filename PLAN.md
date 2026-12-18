@@ -36,6 +36,8 @@
 
 ## Phase 3: iPad PWA & Deck Builder (`packages/web`)
 - [ ] **3.1 Touch-First Game Board:** Build landscape React board (Play vs. Bot + Pass-and-Play privacy curtain), tap-to-select/target interactions, and optional **"Bot Hint"** overlay showing `evaluateActions()` scores.
+  - Design decisions (mockups in `docs/mockups/3.1a-board.html`, `3.1b-tap-flow.html`): tabletop layout, each side = centered play area + inkwell strip + right-hand lore/deck/discard column, opponent mirrored top-to-bottom only so columns align; opponent hand shown as small card-back icons + count; board background is one swappable layer (see 3.5). Tap a card with a legal action = lift + action sheet (always two taps, 🔍 Details row last); no legal action = nothing (brief reason toast); long-press zooms any card; targeted effects = target mode (legal targets red, rest dimmed, banner + Cancel). Cards render as CSS frames first, art overlays when `/cards/<id>.webp` exists.
+  - Stages: 3.1a layout ✔, 3.1b tap flow ✔ (mockups approved), 3.1c Pass-and-Play curtain + mulligan + setup, 3.1d Bot Hint; each stage = mockup approval, then React build + commit.
 - [ ] **3.2 Built-in Deck Builder:** Build card browser sourced from `implementedCards` with ink/cost/type filters, tap `+1/-1` deck list, live ink curve + inkable/uninkable ratio bar, `localStorage` persistence, and clipboard JSON/text import-export.
 - [ ] **3.3 Offline PWA & Card Art Script:** Configure `vite-plugin-pwa` for airplane-mode iPad caching, CSS card-frame fallback, and `scripts/fetch-card-images.ts` for local `.webp` artwork.
 - [ ] **3.4 Match Log Export:** Add one-tap download/copy of recorded human JSONL decision logs from completed iPad games.
