@@ -27,7 +27,9 @@ export interface CardFilter {
   names?: string[]; // base name, any of
   classifications?: string[]; // any of
   damaged?: boolean;
-  undamaged?: boolean; // no damage on it
+  undamaged?: boolean;
+  challengedThisTurn?: boolean; // was challenged (as the defender) this turn
+  maxStrength?: number; // printed + timed // no damage on it
   exerted?: boolean;
   minStrength?: number; // printed + timed
   minWillpower?: number; // printed + timed (statics not counted)
@@ -45,6 +47,8 @@ export interface EventFilter {
   inChallenge?: boolean; // banishes: only those caused by challenge damage
   maxPaid?: number; // played: only when the ink actually paid was at most this (songs sung pay nothing and don't count)
   turn?: "own" | "opposing"; // only during the controller's own turn / an opponent's turn
+  ontoSource?: boolean; // played with Shift onto the ability's own card
+  leftTo?: "hand" | "discard" | "deck" | "inkwell"; // left play: only when it went there
   banisher?: CardFilter; // banishes in a challenge: the card that dealt the banishing damage ("whenever this character banishes another character")
 }
 
@@ -57,7 +61,9 @@ export type AbilityTrigger =
 
 /** Which cards a step may choose. */
 export interface TargetFilter extends CardFilter {
-  zone?: "play" | "hand" | "discard"; // default "play"
+  zone?: "play" | "hand" | "discard" | "inkwell"; // default "play"
+  maxCostOfPrevious?: boolean; // cost no more than the previous step's chosen card
+  notPrevious?: boolean; // "another": not the previous step's chosen card
   all?: boolean; // every matching card, no choice (and Ward does not apply)
   chooser?: "owner"; // the cards' owner chooses (opponent discards), instead of the ability's controller
 }
@@ -66,7 +72,9 @@ export interface TargetFilter extends CardFilter {
 export type TargetSpec = "none" | "previous" | "self" | "trigger" | TargetFilter;
 
 export type StatName = "strength" | "willpower" | "lore" | "cost";
-export type FlagName = "cantQuest" | "cantChallenge" | "mustQuest" | "cantBeChallenged" | "canChallengeReady" | "cantReady" | "cantBeDamaged" | "banishAtEnd";
+export type FlagName = "cantQuest" | "cantChallenge" | "mustQuest" | "cantBeChallenged" | "canChallengeReady" | "cantReady" | "cantBeDamaged" | "banishAtEnd"
+  | "opponentsCantSing" | "opponentsCantPlayActions" | "absorbsDamage"
+  | "noDiscard" | "noDamageVsDamaged" | "cantBeChallengedByDamaged" | "raisesLoreToWin";
 
 /** A change to a card: stats, a granted keyword, or a restriction. Used by timed modifiers and static abilities. */
 export type Mod =
@@ -74,8 +82,10 @@ export type Mod =
   | { kind: "keyword"; keyword: Keyword }
   | { kind: "flag"; flag: FlagName }
   | { kind: "actionCost"; action: "quest" | "challenge"; ink: number } // pay extra ink each time
-  | { kind: "discount"; ink: number } // pay less to play (the card's cost is unchanged)
-  | { kind: "grant"; ability: AbilityDef }; // gains an ability (e.g. "gain 'whenever this character challenges ...'")
+  | { kind: "discount"; ink: number; shift?: boolean } // `shift`: applies only when playing the card with Shift // pay less to play (the card's cost is unchanged)
+  | { kind: "grant"; ability: AbilityDef }
+  | { kind: "defendBonus"; amount: number } // +strength while being challenged
+  | { kind: "challengeResist"; amount: number }; // Resist while challenging (for this challenge only) // gains an ability (e.g. "gain 'whenever this character challenges ...'")
 
 export type Expiry = { until: "endOfTurn" } | { until: "startOfTurn"; player: 0 | 1 } | { until: "endOfTurnOf"; player: 0 | 1 };
 
@@ -98,7 +108,8 @@ export interface StaticEffect {
 
 /** Something that happened. Triggers watch events; conditions read this turn's log of them. */
 export interface GameEvent {
-  kind: "played" | "quested" | "challenged" | "banished" | "left" | "damaged" | "healed" | "discarded" | "inked" | "sang" | "readied" | "chosen";
+  kind: "played" | "quested" | "challenged" | "banished" | "left" | "damaged" | "healed" | "discarded" | "inked" | "sang" | "readied" | "chosen" | "returned";
+
   player: 0 | 1; // controller of the subject
   uid: number; // the card that was played / quested / challenged / banished
   defId: string;
@@ -106,6 +117,8 @@ export interface GameEvent {
   target?: number; // challenged: the defender's uid
   inChallenge?: boolean; // banished: by challenge damage
   paid?: number; // played: ink paid (absent when sung)
+  to?: "hand" | "discard" | "deck" | "inkwell"; // left: where it went
+  onto?: number; // played with Shift: the uid of the character it was played on
   by?: { uid: number; player: 0 | 1; defId: string }; // banished in a challenge: the opposing challenger
 }
 
@@ -120,6 +133,7 @@ export type Condition =
   | { kind: "sourceStat"; stat: StatName; min: number } // the ability's own card has at least this much (printed + timed modifiers)
   | { kind: "turn"; whose: "own" | "opposing" }
   | { kind: "all"; of: Condition[] }
+  | { kind: "previousNamed"; names: string[] } // the previous step's chosen card has one of these names
   | { kind: "opponentMoreLore" } // an opponent has more lore than you
   | { kind: "sourceShifted" } // the ability's own card was played with Shift (has a card under it)
   | { kind: "sourceDamaged"; damaged: boolean } // the ability's own card has (or has no) damage
@@ -147,9 +161,13 @@ export interface EffectParamsMap {
   loseLore: { n: number }; // each opponent loses lore
   mill: undefined; // the top card of your deck goes to your discard; its type is kept for "milled" conditions
   discardToDeck: undefined; // the chosen card in your discard goes on top of your deck
-  discountNext: { ink: number; types: CardType[] }; // the next card of these types you play this turn costs less
+  discountNext: { ink: number; types: CardType[]; classification?: string }; // the next card of these types you play this turn costs less
   /** Return the chosen card to its owner's hand; optionally someone draws (`who`), only if the card had `ifClass`. */
-  drawAll: { n: number }; // every player draws
+  drawAll: { n: number };
+  drawTargetOwner: { n: number }; // the owner of the previous chosen card draws
+  discardRandom: { who: "opponent" | "targetOwner" }; // that player discards a card at random
+  shuffleIntoDeck: undefined; // the chosen card goes into its owner's deck, shuffled
+  lookTopKeep: undefined; // look at your top card: keep it on top or put it on the bottom // every player draws
   toInkwell: { exerted?: boolean }; // the chosen card (any zone but the inkwell) goes into its owner's inkwell facedown
   topToInkwell: { exerted?: boolean }; // the top card of your deck goes into your inkwell
   revealPlay: { types: CardType[]; exerted?: boolean }; // reveal your top card: if it is one of these types it is played free, else it stays on top
@@ -159,7 +177,7 @@ export interface EffectParamsMap {
 }
 
 /** How many: matching cards in play (the ability's own card counts only if the filter lets it), or the damage on the step's chosen card. */
-export type Count = { kind: "cards"; filter: CardFilter } | { kind: "targetDamage" };
+export type Count = { kind: "cards"; filter: CardFilter } | { kind: "targetDamage" } | { kind: "healed" } | { kind: "previousLore" } | { kind: "sourceLore" };
 
 interface StepBase {
   target?: TargetSpec; // chosen when the step resolves; Ward blocks opposing choices
@@ -202,6 +220,7 @@ export interface EffectFrame {
   steps: EffectStep[];
   index: number; // current step
   stage: "start" | "confirmed" | "targeted";
+  healed?: number; // damage removed by the last heal step ("move damage")
   prevRan: boolean; // did the previous step run (for "if you do")
   target?: number;
   last?: number[]; // targets of the last step that chose any, for target "previous"
@@ -258,7 +277,7 @@ export interface PlayerState {
 
 /** A decision the named player must answer before resolution continues. */
 export type PendingChoice =
-  | { kind: "pickFromTop"; player: 0 | 1; sourceUid: number; n: number; options: number[] } // top n of deck; take one option or none
+  | { kind: "pickFromTop"; player: 0 | 1; sourceUid: number; n: number; options: number[]; keep?: boolean } // top n of deck; take one option or none
   | { kind: "target"; player: 0 | 1; sourceUid: number; options: number[] }
   | { kind: "confirm"; player: 0 | 1; sourceUid: number; name: string } // "you may"
   | { kind: "order"; player: 0 | 1; options: number[] }; // bag entry ids; the player picks which resolves next
@@ -284,7 +303,7 @@ export interface GameState {
   passing: boolean; // PASS_TURN is waiting for end-of-turn triggers to resolve
 }
 
-export interface PlayDiscount { player: 0 | 1; ink: number; types: CardType[]; sourceUid: number }
+export interface PlayDiscount { player: 0 | 1; ink: number; types: CardType[]; classification?: string; sourceUid: number }
 
 export type Action =
   | { type: "MULLIGAN"; uids: number[] } // empty = keep hand

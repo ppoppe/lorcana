@@ -1,13 +1,17 @@
 import { getCard } from "./registry";
 import { advance, answerPending, emit, queueTurnTriggers, startAbility, startAction } from "./resolver";
 import { shuffle } from "./rng";
-import { abilitiesOf, actionCost, cost, expireModifiers, getKeyword, hasFlag, hasKeyword, lore, playDiscount, playPrice, strength, willpower } from "./derived";
+import { abilitiesOf, actionCost, challengeResist, defendBonus, cost, expireModifiers, getKeyword, hasFlag, hasKeyword, lore, playDiscount, playPrice, shiftDiscount, strength, willpower } from "./derived";
 import { findCard, findKeyword, other } from "./util";
 import type {
   Action, CardDefinition, CardInstance, GameEvent, GameState, PendingChoice, PlayerState,
 } from "./types";
 
 export const LORE_TO_WIN = 20;
+/** Lore a player needs to win: 25 while an opponent has a card that raises it (Donald Duck - Flustered Sorcerer). */
+export function loreToWin(state: GameState, p: 0 | 1): number {
+  return state.players[other(p)].play.some((c) => hasFlag(state, c, "raisesLoreToWin")) ? 25 : LORE_TO_WIN;
+}
 export const HAND_SIZE = 7;
 
 function newPlayer(): PlayerState {
@@ -59,7 +63,7 @@ function endGame(state: GameState, winner: 0 | 1): void {
 export function gainLore(state: GameState, p: 0 | 1, n: number): void {
   const pl = state.players[p];
   pl.lore += n;
-  if (pl.lore >= LORE_TO_WIN) endGame(state, p);
+  if (pl.lore >= loreToWin(state, p)) endGame(state, p);
 }
 
 /** Ready -> Set -> Draw. */
@@ -174,8 +178,9 @@ function planAction(state: GameState, p: 0 | 1, a: Action): Cost | undefined {
         const bd = getCard(base.defId);
         const fits = shift.variant === "Universal" ? true : shift.variant === "Puppy" ? bd.classifications.includes("Puppy") : bd.name === getCard(c.defId).name;
         if (!fits) return undefined;
-        return mkCost(state, p, { ink: Math.max(0, shift.cost - playDiscount(state, c)) });
+        return mkCost(state, p, { ink: Math.max(0, shift.cost - playDiscount(state, c) - shiftDiscount(state, c)) });
       }
+      if ((getCard(c.defId).type === "Action" || getCard(c.defId).type === "Song") && state.players[other(p)].play.some((x) => hasFlag(state, x, "opponentsCantPlayActions"))) return undefined;
       return mkCost(state, p, { ink: playPrice(state, c) });
     }
     case "SING_SONG": {
@@ -183,6 +188,7 @@ function planAction(state: GameState, p: 0 | 1, a: Action): Cost | undefined {
       const singer = find(pl.play, a.singerUid);
       if (!song || !singer || getCard(song.defId).type !== "Song" || !isChar(singer)) return undefined;
       if (singValue(state, singer) < cost(state, song) || mustQuest(state, p, singer)) return undefined;
+      if (state.players[other(p)].play.some((x) => hasFlag(state, x, "opponentsCantSing"))) return undefined;
       return mkCost(state, p, { exert: [singer.uid] });
     }
     case "QUEST": {
@@ -227,6 +233,7 @@ function canChallenge(state: GameState, p: 0 | 1, a: CardInstance, d: CardInstan
   if (dd.type === "Location") return true;
   if (dd.type !== "Character" || hasFlag(state, d, "cantBeChallenged")) return false;
   if (!d.exerted && !hasFlag(state, a, "canChallengeReady")) return false;
+  if (a.damage > 0 && hasFlag(state, d, "cantBeChallengedByDamaged")) return false;
   const reach = (x: CardInstance): boolean => !hasKeyword(state, x, "Evasive") || hasKeyword(state, a, "Evasive");
   if (!reach(d)) return false;
   const guarded = state.players[other(p)].play.some((x) => {
@@ -306,7 +313,7 @@ export function moveCard(
   const fresh: CardInstance = { ...bare, exerted: false, damage: 0, dry: true, atLocation: null };
   if (to === "deck" && position === "top") pl.deck.unshift(fresh);
   else pl[to].push(fresh);
-  if (f.zone === "play") emit(state, { kind: "left", player: f.p, uid, defId: f.card.defId, cardType: getCard(f.card.defId).type }, f.card);
+  if (f.zone === "play") emit(state, { kind: "left", player: f.p, uid, defId: f.card.defId, cardType: getCard(f.card.defId).type, to }, f.card);
   return fresh;
 }
 
@@ -319,9 +326,14 @@ export function banishCard(state: GameState, p: 0 | 1, c: CardInstance, inChalle
 }
 
 /** All damage goes through here: Resist reduces it. */
-export function dealDamage(state: GameState, card: CardInstance, n: number): void {
+export function dealDamage(state: GameState, card: CardInstance, n: number, extraResist = 0): void {
   if (hasFlag(state, card, "cantBeDamaged")) return;
-  const resist = getKeyword(state, card, "Resist")?.value ?? 0;
+  const here = findCard(state, card.uid);
+  if (here?.zone === "play" && n > 0) { // Beast - Selfless Protector: another character takes the damage as counters instead
+    const guard = state.players[here.p].play.find((x) => x.uid !== card.uid && hasFlag(state, x, "absorbsDamage"));
+    if (guard) { guard.damage += n; return; }
+  }
+  const resist = (getKeyword(state, card, "Resist")?.value ?? 0) + extraResist;
   const dealt = Math.max(0, n - resist);
   card.damage += dealt;
   if (dealt > 0) {
@@ -357,10 +369,12 @@ export function playCard(state: GameState, p: 0 | 1, uid: number, exerted: boole
   const type = getCard(c.defId).type;
   pl.hand = pl.hand.filter((x) => x.uid !== uid);
   let subject = c;
+  let shiftedBase: CardInstance | undefined;
   if (type === "Action" || type === "Song") startAction(state, p, c);
   else if (shiftOnto !== undefined) { // takes the place of the character it shifts onto, keeping its state
     const i = pl.play.findIndex((x) => x.uid === shiftOnto);
     const { under, ...base } = pl.play[i] as CardInstance;
+    shiftedBase = base as CardInstance;
     subject = { ...c, exerted: base.exerted, damage: base.damage, dry: base.dry, atLocation: base.atLocation, under: [...(under ?? []), base as CardInstance] };
     pl.play[i] = subject;
     for (const m of state.modifiers) if (m.uid === shiftOnto) m.uid = uid;
@@ -368,7 +382,8 @@ export function playCard(state: GameState, p: 0 | 1, uid: number, exerted: boole
   } else { subject = { ...c, dry: false, exerted }; pl.play.push(subject); } // wet ink
   const ev: GameEvent = { kind: "played", player: p, uid, defId: c.defId, cardType: type };
   if (paid !== undefined) ev.paid = paid;
-  emit(state, ev, subject);
+  if (shiftOnto !== undefined) ev.onto = shiftOnto;
+  emit(state, ev, subject, shiftedBase);
 }
 
 function apply(state: GameState, action: Action): void {
@@ -430,10 +445,10 @@ function apply(state: GameState, action: Action): void {
       const d = find(opp.play, action.defender) as CardInstance;
       const challenger = getKeyword(state, a, "Challenger")?.value ?? 0;
       const toDefender = strength(state, a) + challenger; // damage is simultaneous
-      const toAttacker = strength(state, d);
+      const toAttacker = hasFlag(state, a, "noDamageVsDamaged") && d.damage > 0 ? 0 : strength(state, d) + defendBonus(state, d);
       emit(state, { kind: "challenged", player: p, uid: a.uid, defId: a.defId, cardType: "Character", target: d.uid }, a);
       dealDamage(state, d, toDefender);
-      dealDamage(state, a, toAttacker);
+      dealDamage(state, a, toAttacker, challengeResist(state, a));
       checkGameState(state, true, [a, d]);
       return;
     }

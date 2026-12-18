@@ -9,7 +9,7 @@
  * - Steps that need an answer set `state.pending` and stop; answering resumes resolution.
  */
 import { getCard, runEffect } from "./registry";
-import { abilitiesOf, conditionHolds, eventMatches, hasKeyword, matchesCard } from "./derived";
+import { abilitiesOf, conditionHolds, eventMatches, hasKeyword, lore, matchesCard } from "./derived";
 import { banishCard, canPayInk, checkGameState, finishTurn, moveCard, payInk } from "./game";
 import { findCard, locate, other } from "./util";
 import type {
@@ -20,7 +20,11 @@ import type {
 const MAX_STEPS = 10_000; // runaway guard
 
 /** Cards a step may choose (characters unless the filter says otherwise). Ward: opponents can't choose a Ward character. */
-export function validTargets(state: GameState, p: 0 | 1, f: TargetFilter, sourceUid: number): number[] {
+export function validTargets(state: GameState, p: 0 | 1, f: TargetFilter, sourceUid: number, last: number[] = []): number[] {
+  if (f.maxCostOfPrevious) {
+    const prev = last[0] === undefined ? undefined : findCard(state, last[0]);
+    f = { ...f, maxCost: prev ? getCard(prev.card.defId).cost : 0 };
+  }
   const zone = f.zone ?? "play";
   const who = { controller: p, sourceUid };
   const out: number[] = [];
@@ -28,6 +32,7 @@ export function validTargets(state: GameState, p: 0 | 1, f: TargetFilter, source
     for (const c of state.players[side][zone]) {
       if (!matchesCard(state, f, c, side, who, zone === "play" ? ["Character"] : undefined)) continue;
       if (zone === "play" && side !== p && !f.all && hasKeyword(state, c, "Ward")) continue;
+      if (f.notPrevious && last.includes(c.uid)) continue;
       out.push(c.uid);
     }
   }
@@ -64,19 +69,21 @@ export function startAbility(state: GameState, p: 0 | 1, card: CardInstance, abi
  * Record an event in the turn log and queue every triggered ability that watches it.
  * Cards in play are candidates; so is a banished card (it has just left play).
  */
-export function emit(state: GameState, ev: GameEvent, subject: CardInstance): void {
+export function emit(state: GameState, ev: GameEvent, subject: CardInstance, under?: CardInstance): void {
   state.turnLog.push(ev);
   const candidates: { owner: 0 | 1; card: CardInstance }[] = [];
   for (const o of [state.active, other(state.active)]) {
     for (const card of state.players[o].play) candidates.push({ owner: o, card });
   }
   if (ev.kind === "banished" || ev.kind === "left") candidates.push({ owner: ev.player, card: subject });
+  if (under) candidates.push({ owner: ev.player, card: under }); // the card shifted onto: only its "when you shift onto this" abilities
   for (const { owner, card } of candidates) {
     const add = (name: string, steps: EffectStep[]): void => {
       state.bag.push({ id: state.nextUid++, player: owner, sourceUid: card.uid, defId: card.defId, name, steps, eventUid: ev.uid });
     };
     for (const ab of abilitiesOf(state, card)) {
       if (ab.trigger.kind !== "On" || !eventMatches(state, ab.trigger.event, ev, owner, card.uid)) continue;
+      if (card === under && !ab.trigger.event.ontoSource) continue;
       if (ab.oncePerTurn) {
         const key = `${card.uid}:${ab.name}`;
         if (state.usedOnce.includes(key)) continue;
@@ -121,16 +128,18 @@ function runStep(state: GameState, f: EffectFrame): void {
   if (step.ifPrevious && !f.prevRan) return skip();
   if (step.unlessPrevious && f.prevRan) return skip();
   if (step.pay && !canPayInk(state, f.player, step.pay)) return skip();
-  if (step.condition && !conditionHolds(state, step.condition, f.player, f.sourceUid)) return skip();
+  if (step.condition && !conditionHolds(state, step.condition, f.player, f.sourceUid, f.last)) return skip();
   const run = (targets: number[]): void => {
     f.index++; f.stage = "start"; f.prevRan = true; delete f.target; // move on first: the effect may set a pending choice or push a frame
     if (targets.length > 0) f.last = targets;
     if (step.pay) payInk(state, f.player, step.pay);
     if (typeof step.target === "object" && !step.target.all) targets = chosenBy(state, f, targets);
+    const before = step.effectId === "heal" ? targets.reduce((n, u) => n + (findCard(state, u)?.card.damage ?? 0), 0) : 0;
     runEffect(state, step.scale ? scaled(step, countFor(state, f, step.scale, targets)) : step, { player: f.player, sourceUid: f.sourceUid, targets });
+    if (step.effectId === "heal") f.healed = before - targets.reduce((n, u) => n + (findCard(state, u)?.card.damage ?? 0), 0);
   };
   const filter = typeof step.target === "object" ? step.target : undefined;
-  const options = filter ? validTargets(state, f.player, filter, f.sourceUid) : [];
+  const options = filter ? validTargets(state, f.player, filter, f.sourceUid, f.last) : [];
   // Targets that need no choice: the last step's, the source card, the triggering card, or "all matching".
   let fixed: number[] | undefined;
   if (step.target === "previous") fixed = (f.last ?? []).filter((u) => findCard(state, u));
@@ -192,6 +201,10 @@ export function answerPending(state: GameState, action: Action): void {
       if (action.type !== "RESOLVE_CHOICE") throw new Error("Choose a card or take nothing");
       if (action.uid !== undefined && !pend.options.includes(action.uid)) throw new Error("Invalid choice");
       const top = state.players[pend.player].deck.slice(0, pend.n).map((c) => c.uid);
+      if (pend.keep) { // "put it on either the top or the bottom": choosing the card keeps it on top
+        if (action.uid === undefined) for (const uid of top) moveCard(state, uid, "deck", "bottom");
+        break;
+      }
       for (const uid of top) moveCard(state, uid, uid === action.uid ? "hand" : "deck", "bottom"); // rest to the bottom, original order
       break;
     }
@@ -221,6 +234,9 @@ export function answerPending(state: GameState, action: Action): void {
 
 /** How many of what a step's `scale` asks for. */
 function countFor(state: GameState, f: EffectFrame, c: Count, targets: number[]): number {
+  if (c.kind === "healed") return f.healed ?? 0;
+  if (c.kind === "previousLore") { const p = f.last?.[0] === undefined ? undefined : findCard(state, f.last[0]); return p ? getCard(p.card.defId).lore ?? 0 : 0; }
+  if (c.kind === "sourceLore") { const s = findCard(state, f.sourceUid); return s ? lore(state, s.card) : 0; }
   if (c.kind === "targetDamage") return targets[0] === undefined ? 0 : findCard(state, targets[0])?.card.damage ?? 0;
   const who = { controller: f.player, sourceUid: f.sourceUid };
   let n = 0;

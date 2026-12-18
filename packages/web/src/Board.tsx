@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
-import { LORE_TO_WIN, getCard, other } from "../../engine/src/index";
+import { getCard, loreToWin, other } from "../../engine/src/index";
 import type { Action, CardInstance } from "../../engine/src/index";
 import { bots } from "./data";
 import { CardView } from "./CardView";
@@ -185,8 +185,8 @@ export function Board({ game, viewer, onMenu }: { game: GameView; viewer: 0 | 1;
   const loreBox = (seat: 0 | 1, name: string, onName?: () => void): ReactNode => (
     <div className={`box lorebox ${seat === viewer && dropQuestOk ? "dropok" : ""}`} data-drop={seat === viewer ? "quest" : undefined}>
       <span className="who" onPointerUp={onName}>{name}{onName ? " ⓘ" : ""}</span>
-      <div className="lorebig">{s.players[seat].lore}<small> / {LORE_TO_WIN}</small></div>
-      <div className="bar"><i style={{ width: `${Math.min(100, (s.players[seat].lore / LORE_TO_WIN) * 100)}%` }} /></div>
+      <div className="lorebig">{s.players[seat].lore}<small> / {loreToWin(s, seat)}</small></div>
+      <div className="bar"><i style={{ width: `${Math.min(100, (s.players[seat].lore / loreToWin(s, seat)) * 100)}%` }} /></div>
     </div>
   );
 

@@ -110,12 +110,12 @@ export function PendingModal({ game, pend }: { game: GameView; pend: PendingChoi
       return (
         <Modal>
           <div className="withcard"><SourceCard state={s} uid={pend.sourceUid} w={190} /><div>
-          <h3>Look at the top {pend.n} cards</h3><p>{src(pend.sourceUid)}: take one of the highlighted cards, or none.</p>
+          <h3>Look at the top {pend.keep ? "card" : `${pend.n} cards`}</h3><p>{src(pend.sourceUid)}: {pend.keep ? "keep it on top of your deck, or put it on the bottom." : "take one of the highlighted cards, or none."}</p>
           <div className="pickrow">{top.map((c) => (
             <CardView key={c.uid} defId={c.defId} size={11} cls={pend.options.includes(c.uid) ? "can" : "dis"}
               onTap={pend.options.includes(c.uid) ? () => game.act({ type: "RESOLVE_CHOICE", uid: c.uid }) : undefined} />
           ))}</div>
-          <div className="row"><button className="opt alt" onClick={() => game.act({ type: "RESOLVE_CHOICE" })}>Take nothing</button></div>
+          <div className="row"><button className="opt alt" onClick={() => game.act({ type: "RESOLVE_CHOICE" })}>{pend.keep ? "Put on the bottom" : "Take nothing"}</button></div>
           {cancel && <div className="row">{cancel}</div>}
           </div></div>
         </Modal>

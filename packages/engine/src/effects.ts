@@ -1,8 +1,9 @@
 import { emit } from "./resolver";
+import { nextFloat, shuffle } from "./rng";
 import { banishCard, dealDamage, draw, gainLore, moveCard, playCard } from "./game";
 import { other as otherPlayer } from "./util";
 import { getCard, registerEffect } from "./registry";
-import { addModifier, matchesCard, strength } from "./derived";
+import { addModifier, hasFlag, matchesCard, strength } from "./derived";
 import { findCard, locate, other } from "./util";
 import type { Expiry } from "./types";
 
@@ -37,12 +38,18 @@ registerEffect("discard", (s, c) => {
   for (const uid of c.targets) {
     const f = findCard(s, uid);
     if (f?.zone !== "hand") continue;
+    if (s.players[f.p].play.some((x) => hasFlag(s, x, "noDiscard"))) continue; // Kronk - Laid Back
     moveCard(s, uid, "discard");
     emit(s, { kind: "discarded", player: f.p, uid, defId: f.card.defId, cardType: getCard(f.card.defId).type }, f.card);
   }
 });
 registerEffect("returnFromDiscard", (s, c) => {
-  for (const uid of c.targets) if (findCard(s, uid)?.zone === "discard") moveCard(s, uid, "hand");
+  for (const uid of c.targets) {
+    const f = findCard(s, uid);
+    if (f?.zone !== "discard") continue;
+    moveCard(s, uid, "hand");
+    emit(s, { kind: "returned", player: f.p, uid, defId: f.card.defId, cardType: getCard(f.card.defId).type }, f.card);
+  }
 });
 /** Return the source card from the discard to its owner's hand ("return this card to your hand"). */
 registerEffect("returnToHand", (s, c) => {
@@ -111,7 +118,7 @@ registerEffect("discardToDeck", (s, c) => {
 
 /** "You pay 1 less for the next character you play this turn." Ends with the turn or when used. */
 registerEffect("discountNext", (s, c) => {
-  s.playDiscounts.push({ player: c.player, ink: c.params.ink, types: c.params.types, sourceUid: c.sourceUid });
+  s.playDiscounts.push({ player: c.player, ink: c.params.ink, types: c.params.types, sourceUid: c.sourceUid, ...(c.params.classification ? { classification: c.params.classification } : {}) });
 });
 
 registerEffect("bounce", (s, c) => {
@@ -128,7 +135,8 @@ registerEffect("bounce", (s, c) => {
 /** "Play a card for free": nothing is paid. With `rush`, a character can challenge the turn it is played. */
 registerEffect("playFree", (s, c) => {
   for (const uid of c.targets) {
-    if (findCard(s, uid)?.zone !== "hand") continue;
+    if (findCard(s, uid)?.zone !== "hand" && findCard(s, uid)?.zone !== "inkwell") continue;
+    if (findCard(s, uid)?.zone === "inkwell") moveCard(s, uid, "hand"); // Pongo: from the inkwell
     playCard(s, c.player, uid, false, 0);
     if (c.params.rush) addModifier(s, uid, c.sourceUid, { kind: "keyword", keyword: { kind: "Rush" } }, { until: "endOfTurn" });
     if (c.params.banishAtEnd) addModifier(s, uid, c.sourceUid, { kind: "flag", flag: "banishAtEnd" }, { until: "endOfTurn" });
@@ -156,4 +164,30 @@ registerEffect("revealPlay", (s, c) => {
   if (!top || !c.params.types.includes(getCard(top.defId).type)) return;
   moveCard(s, top.uid, "hand");
   playCard(s, c.player, top.uid, !!c.params.exerted, 0);
+});
+
+registerEffect("drawTargetOwner", (s, c) => {
+  const f = c.targets[0] === undefined ? undefined : findCard(s, c.targets[0]);
+  if (f) draw(s, f.p, c.params.n);
+});
+registerEffect("discardRandom", (s, c) => {
+  const p = c.params.who === "opponent" ? otherPlayer(c.player) : c.targets[0] === undefined ? undefined : findCard(s, c.targets[0])?.p;
+  if (p === undefined) return;
+  const hand = s.players[p].hand;
+  if (hand.length === 0 || s.players[p].play.some((x) => hasFlag(s, x, "noDiscard"))) return;
+  const pick = hand[Math.floor(nextFloat(s) * hand.length)] as (typeof hand)[number];
+  moveCard(s, pick.uid, "discard");
+  emit(s, { kind: "discarded", player: p, uid: pick.uid, defId: pick.defId, cardType: getCard(pick.defId).type }, pick);
+});
+registerEffect("shuffleIntoDeck", (s, c) => {
+  for (const uid of c.targets) {
+    const f = findCard(s, uid);
+    if (!f) continue;
+    moveCard(s, uid, "deck", "bottom");
+    shuffle(s.players[f.p].deck, s);
+  }
+});
+registerEffect("lookTopKeep", (s, c) => {
+  const top = s.players[c.player].deck[0];
+  if (top) s.pending = { kind: "pickFromTop", player: c.player, sourceUid: c.sourceUid, n: 1, options: [top.uid], keep: true };
 });
