@@ -2,7 +2,8 @@ import { useState } from "react";
 import { other } from "../../engine/src/index";
 import { bots, decks } from "./data";
 import { CardView } from "./CardView";
-import type { Game, Setup } from "./game";
+import type { GameView, Setup } from "./game";
+import { cleanCode } from "./peer";
 import { InspectModal } from "./Overlays";
 import type { Inspected } from "./Overlays";
 
@@ -10,19 +11,39 @@ const Seg = <T extends string | number>({ value, options, onChange }: { value: T
   <div className="seg">{options.map((o) => <button key={String(o.id)} className={o.id === value ? "on" : ""} onClick={() => onChange(o.id)}>{o.label}</button>)}</div>
 );
 
-export function SetupScreen({ onStart }: { onStart: (s: Setup) => void }) {
+export type OnlineChoice = { role: "host"; deck: string } | { role: "join"; deck: string; code: string };
+
+export function SetupScreen({ onStart, onOnline }: { onStart: (s: Setup) => void; onOnline: (c: OnlineChoice) => void }) {
   const [mode, setMode] = useState<Setup["mode"]>("bot");
+  const [role, setRole] = useState<"host" | "join">("host");
+  const [code, setCode] = useState("");
   const [deck0, setDeck0] = useState(decks[0]?.id ?? "");
   const [deck1, setDeck1] = useState(decks[1]?.id ?? decks[0]?.id ?? "");
   const [bot, setBot] = useState(bots.find((b) => b.id !== "random")?.id ?? "random");
   const [first, setFirst] = useState<Setup["first"]>("random");
   const deckOpts = decks.map((d) => ({ id: d.id, label: `${d.name} (${d.ink.join("/")})` }));
   const botInfo = bots.find((b) => b.id === bot);
+  if (mode === "online") {
+    const ready = role === "host" || cleanCode(code).length === 4;
+    return (
+      <div className="screen">
+        <h1>New game</h1>
+        <div className="form">
+          <span>Mode</span><Seg value={mode} onChange={setMode} options={[{ id: "bot", label: "Play vs Bot" }, { id: "pass", label: "Pass-and-Play" }, { id: "online", label: "Two devices" }]} />
+          <span>This device</span><Seg value={role} onChange={setRole} options={[{ id: "host", label: "Create a room" }, { id: "join", label: "Join a room" }]} />
+          <span>Your deck</span><Seg value={deck0} onChange={setDeck0} options={deckOpts} />
+          {role === "join" && <><span>Room code</span><input className="codebox" value={code} maxLength={4} placeholder="ABCD" autoCapitalize="characters" autoCorrect="off" onChange={(e) => setCode(cleanCode(e.target.value))} /></>}
+        </div>
+        <p>{role === "host" ? "You get a 4-letter code. The other device picks Join a room and types it. Both devices need internet to connect; after that, play goes directly between them." : "Ask the host for their 4-letter code."}</p>
+        <button className="bigbtn" disabled={!ready} onClick={() => onOnline(role === "host" ? { role, deck: deck0 } : { role, deck: deck0, code: cleanCode(code) })}>{role === "host" ? "Create room" : "Join"}</button>
+      </div>
+    );
+  }
   return (
     <div className="screen">
       <h1>New game</h1>
       <div className="form">
-        <span>Mode</span><Seg value={mode} onChange={setMode} options={[{ id: "bot", label: "Play vs Bot" }, { id: "pass", label: "Pass-and-Play" }]} />
+        <span>Mode</span><Seg value={mode} onChange={setMode} options={[{ id: "bot", label: "Play vs Bot" }, { id: "pass", label: "Pass-and-Play" }, { id: "online", label: "Two devices" }]} />
         <span>{mode === "bot" ? "Your deck" : "Player 1 deck"}</span><Seg value={deck0} onChange={setDeck0} options={deckOpts} />
         <span>{mode === "bot" ? "Bot deck" : "Player 2 deck"}</span><Seg value={deck1} onChange={setDeck1} options={deckOpts} />
         <span>{mode === "bot" ? "Bot style" : "Hint style"}</span>
@@ -38,7 +59,7 @@ export function SetupScreen({ onStart }: { onStart: (s: Setup) => void }) {
   );
 }
 
-export function Curtain({ game }: { game: Game; }) {
+export function Curtain({ game }: { game: GameView }) {
   const who = (game.acting + 1);
   const s = game.state;
   const reason = s.phase === "mulligan" && !s.pending ? "Opening hand" : s.pending && s.pending.player !== s.active ? "A choice for you" : `Turn ${s.turn}`;
@@ -51,7 +72,7 @@ export function Curtain({ game }: { game: Game; }) {
   );
 }
 
-export function Mulligan({ game, viewer, onDone }: { game: Game; viewer: 0 | 1; onDone: () => void }) {
+export function Mulligan({ game, viewer, onDone }: { game: GameView; viewer: 0 | 1; onDone: () => void }) {
   const hand = game.state.players[viewer].hand;
   const [out, setOut] = useState<number[]>([]);
   const [inspect, setInspect] = useState<Inspected | null>(null);
@@ -67,10 +88,11 @@ export function Mulligan({ game, viewer, onDone }: { game: Game; viewer: 0 | 1; 
   );
 }
 
-export function GameOver({ game, onRematch, onMenu }: { game: Game; onRematch: () => void; onMenu: () => void }) {
+export function GameOver({ game, viewer, onRematch, onMenu }: { game: GameView; viewer: 0 | 1; onRematch?: () => void; onMenu: () => void }) {
   const s = game.state;
   const w = s.winner ?? 0;
-  const human = game.botSeat === null ? `Player ${w + 1} wins` : w === game.botSeat ? "The bot wins" : "You win";
+  const online = game.setup.mode === "online";
+  const human = online ? (w === viewer ? "You win" : "Your opponent wins") : game.botSeat === null ? `Player ${w + 1} wins` : w === game.botSeat ? "The bot wins" : "You win";
   const download = (): void => {
     const url = URL.createObjectURL(new Blob([game.logger.toJsonl()], { type: "application/jsonl" }));
     const a = document.createElement("a");
@@ -84,10 +106,20 @@ export function GameOver({ game, onRematch, onMenu }: { game: Game; onRematch: (
       <h1>{human}, {s.players[w].lore} to {s.players[o].lore}</h1>
       <p>Game ended on turn {s.turn}.</p>
       <div className="row">
-        <button className="bigbtn" onClick={onRematch}>Rematch</button>
-        <button className="bigbtn alt" onClick={download}>Export match log</button>
+        {onRematch ? <button className="bigbtn" onClick={onRematch}>Rematch</button> : online ? <p>Waiting for the host to start a rematch…</p> : null}
+        {!online || onRematch ? <button className="bigbtn alt" onClick={download}>Export match log</button> : null}
         <button className="bigbtn alt" onClick={onMenu}>Menu</button>
       </div>
     </>
+  );
+}
+
+/** Shown while waiting for the other device. */
+export function Lobby({ code, error, onCancel }: { code?: string; error?: string; onCancel: () => void }) {
+  return (
+    <div className="screen">
+      {error ? <><h1>Couldn't connect</h1><p>{error}</p></> : code ? <><h1>Room code</h1><div className="bigcode">{code}</div><p>On the other device choose Two devices → Join a room, and type this code. Waiting for them to join…</p></> : <><h1>Connecting…</h1><p>Contacting the matchmaking server.</p></>}
+      <button className="bigbtn alt" onClick={onCancel}>{error ? "Back" : "Cancel"}</button>
+    </div>
   );
 }

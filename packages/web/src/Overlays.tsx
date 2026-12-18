@@ -4,7 +4,7 @@ import { findCard, getCard } from "../../engine/src/index";
 import type { CardInstance, GameState, PendingChoice } from "../../engine/src/index";
 import { bots, cardText } from "./data";
 import { CardView, cardImageUrl, rulesText } from "./CardView";
-import type { Game } from "./game";
+import type { GameView } from "./game";
 import { cardName } from "./game";
 
 export interface Inspected { defId: string; inst?: CardInstance }
@@ -90,9 +90,9 @@ export function PileModal({ state, seat, title, onClose, onInspect }: { state: G
 }
 
 /** A decision the engine is waiting on that does not fit in target mode on the board. */
-export function PendingModal({ game, pend }: { game: Game; pend: PendingChoice }) {
+export function PendingModal({ game, pend }: { game: GameView; pend: PendingChoice }) {
   const s = game.state;
-  const cancel = game.canCancel ? <button className="opt cancelbtn" onClick={() => game.cancel()}>↩ Cancel (take back this move)</button> : null;
+  const cancel = game.canCancelBy(pend.player) ? <button className="opt cancelbtn" onClick={() => game.cancel()}>↩ Cancel (take back this move)</button> : null;
   const src = (uid: number): string => cardName(s, uid);
   switch (pend.kind) {
     case "confirm":

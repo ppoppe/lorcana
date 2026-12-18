@@ -5,7 +5,7 @@ import type { Action, CardInstance } from "../../engine/src/index";
 import { bots } from "./data";
 import { CardView } from "./CardView";
 import { cardName, describeAction } from "./game";
-import type { Game } from "./game";
+import type { GameView } from "./game";
 import { optionsFor, sourceUid, whyCantChallenge, whyCantQuest, whyNot } from "./moves";
 import type { Option } from "./moves";
 import { BotInfoModal, ConfirmModal, InspectModal, Modal, PendingModal, PileModal, SourceCard } from "./Overlays";
@@ -22,7 +22,7 @@ function rowFont(cards: CardInstance[]): number {
   return Math.max(6.5, Math.min(10, 950 / Math.max(em, 1)));
 }
 
-export function Board({ game, viewer, onMenu }: { game: Game; viewer: 0 | 1; onMenu: () => void }) {
+export function Board({ game, viewer, onMenu }: { game: GameView; viewer: 0 | 1; onMenu: () => void }) {
   const version = useSyncExternalStore(game.subscribe, game.getVersion);
   const s = game.state;
   const opp = other(viewer);
@@ -44,6 +44,7 @@ export function Board({ game, viewer, onMenu }: { game: Game; viewer: 0 | 1; onM
   const [sheetPos, setSheetPos] = useState<{ x: number; y: number; below: boolean } | null>(null);
 
   useEffect(() => { setSel(null); setTargeting(null); }, [version]);
+  useEffect(() => { if (game.lastError) setToast(game.lastError); }, [version]);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(""), 3500); return () => clearTimeout(t); }, [toast]);
 
   // Pending target choice with every option on the board: use target mode. Otherwise a list modal handles it.
@@ -155,13 +156,14 @@ export function Board({ game, viewer, onMenu }: { game: Game; viewer: 0 | 1; onM
   };
 
   const readyInk = me.inkwell.filter((c) => !c.exerted).length;
+  const online = game.setup.mode === "online";
   const oppBot = game.botSeat === opp;
   const botName = oppBot ? bots.find((b) => b.id === game.setup.bot)?.name ?? "Bot" : "";
-  const myName = game.botSeat === null ? `Player ${viewer + 1}` : "You";
-  const oppName = oppBot ? `Bot · ${botName}` : `Player ${opp + 1}`;
-  const turnOf = s.active === viewer ? (game.botSeat === null ? `Player ${viewer + 1}'s turn` : "Your turn") : game.botSeat === null ? `Player ${opp + 1}'s turn` : "Bot's turn";
+  const myName = game.botSeat === null && !online ? `Player ${viewer + 1}` : "You";
+  const oppName = oppBot ? `Bot · ${botName}` : online ? "Opponent" : `Player ${opp + 1}`;
+  const turnOf = s.active === viewer ? (game.botSeat === null && !online ? `Player ${viewer + 1}'s turn` : "Your turn") : online ? "Opponent's turn" : game.botSeat === null ? `Player ${opp + 1}'s turn` : "Bot's turn";
   const last = game.feed[game.feed.length - 1];
-  const prompt = targeting?.prompt ?? (pendMap ? "Choose a target" : !myTurn && !game.over ? (oppBot ? "Bot is thinking…" : "") : last ?? "");
+  const prompt = targeting?.prompt ?? (pendMap ? "Choose a target" : !myTurn && !game.over ? (oppBot ? "Bot is thinking…" : online ? "Waiting for your opponent…" : "") : last ?? "");
   const canPassFree = !legal.some((a) => a.type === "QUEST" || a.type === "PLAY_CARD");
 
   const pile = (seat: 0 | 1): ReactNode => {
@@ -194,7 +196,7 @@ export function Board({ game, viewer, onMenu }: { game: Game; viewer: 0 | 1; onM
 
   return (
     <div className="stage" ref={stage} style={{ width: STAGE_W, height: STAGE_H }}>
-      <div className="opphand"><span>{oppBot ? "Bot" : `Player ${opp + 1}`} hand · {them.hand.length}</span>{them.hand.slice(0, 12).map((c) => <i key={c.uid} />)}</div>
+      <div className="opphand"><span>{oppBot ? "Bot" : online ? "Opponent" : `Player ${opp + 1}`} hand · {them.hand.length}</span>{them.hand.slice(0, 12).map((c) => <i key={c.uid} />)}</div>
 
       <div className="mat opp">
         <div className="box play"><span className="lbl">{oppName} · play area</span>{playRow(them.play, opp)}</div>
@@ -207,8 +209,8 @@ export function Board({ game, viewer, onMenu }: { game: Game; viewer: 0 | 1; onM
         <span className="phase">Turn {s.turn} · <b>{turnOf}</b>{myTurn && s.phase === "main" ? ` · ${readyInk} of ${me.inkwell.length} ink ready` : ""}</span>
         <span className="prompt" style={{ visibility: prompt ? "visible" : "hidden" }}>{prompt || "\u00a0"}</span>
         <span className="btns">
-          {hintsEnabled && <button className={`btn hintbtn ${hintOn ? "on" : ""}`} onClick={() => setHintOn(!hintOn)}>💡 Hint</button>}
-          <button className="btn ghost" disabled={!game.canUndo || !myTurn} onClick={() => game.undo()}>Undo</button>
+          {hintsEnabled && !online && <button className={`btn hintbtn ${hintOn ? "on" : ""}`} onClick={() => setHintOn(!hintOn)}>💡 Hint</button>}
+          <button className="btn ghost" disabled={!game.canUndoBy(viewer) || !myTurn} onClick={() => game.undo()}>Undo</button>
           <button className={`btn ${hintTop?.type === "PASS_TURN" ? "hinted" : ""}`} disabled={!myTurn || !!pend || s.phase !== "main"}
             onClick={() => (canPassFree ? game.act({ type: "PASS_TURN" }) : setModal({ kind: "pass" }))}>Pass turn</button>
           <button className="btn ghost" onClick={() => setModal({ kind: "menu" })}>☰</button>
@@ -235,7 +237,7 @@ export function Board({ game, viewer, onMenu }: { game: Game; viewer: 0 | 1; onM
       {drag && (() => { const c = me.hand.find((x) => x.uid === drag.uid) ?? me.play.find((x) => x.uid === drag.uid); return c ? <div className="dragghost" style={{ left: drag.x, top: drag.y }}><CardView defId={c.defId} inst={c} state={s} size={11} /></div> : null; })()}
       {toast && <div className="toast">{toast}</div>}
       {targeting && !pend && <div className="banner"><span>{targeting.prompt} tap a red target</span><button className="cancel" onClick={() => setTargeting(null)}>Cancel</button></div>}
-      {pendMap && pend?.kind === "target" && <><div className="banner"><span>{cardName(s, pend.sourceUid)}: choose a target</span>{game.canCancel && <button className="cancel" onClick={() => game.cancel()}>↩ Cancel</button>}</div><div className="srcpanel"><SourceCard state={s} uid={pend.sourceUid} w={200} /></div></>}
+      {pendMap && pend?.kind === "target" && <><div className="banner"><span>{cardName(s, pend.sourceUid)}: choose a target</span>{game.canCancelBy(viewer) && <button className="cancel" onClick={() => game.cancel()}>↩ Cancel</button>}</div><div className="srcpanel"><SourceCard state={s} uid={pend.sourceUid} w={200} /></div></>}
 
       {selCard && sheetPos && selOptions.length > 0 && (
         <div className={`sheet ${sheetPos.below ? "below" : ""}`} style={{ left: sheetPos.x, top: sheetPos.y, transform: `translate(-50%, ${sheetPos.below ? "14px" : "calc(-100% - 14px)"})` }}>

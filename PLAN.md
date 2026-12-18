@@ -49,7 +49,7 @@
 - [ ] **3.5 Pickable Table Backgrounds (backlog):** Selectable playmat/table themes (mat art, wood grain, felt) behind the board, stored in `localStorage`; CSS/gradient-based defaults so nothing copyrighted is committed. Board layout should keep the background on one swappable layer (CSS variable) from 3.1 onward.
 
 ## Phase 4: Two-Device Multiplayer (`packages/web`)
-- [ ] **4.1 WebRTC PeerJS Sync:** Implement host-authoritative 4-letter room codes syncing compact `Action` payloads between two iPads/browsers.
+- [x] **4.1 WebRTC PeerJS Sync:** (done: host runs the game, guest mirrors a redacted state; hands/decks/inkwell hidden; rejoin after disconnect; tests: `packages/web/test/online.test.ts` (loopback) and `e2e/online.mjs` (real PeerJS, needs internet). Needs internet on both devices to connect; not yet tried on two real iPads.) Implement host-authoritative 4-letter room codes syncing compact `Action` payloads between two iPads/browsers.
 
 ## Phase 5: Log-to-Bot Strategy Extraction
 - [ ] **5.1 Behavioral Analysis Workflow:** Add a CLI/prompt template that summarizes exported human JSONL logs (mulligan keep rates, ink choices, quest-vs-challenge thresholds) to synthesize custom `Strategy` TypeScript modules for Monte Carlo testing.

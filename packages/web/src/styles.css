@@ -122,3 +122,6 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 .row.col .opt.cancelbtn{align-self:center}
 .bigfallback{display:flex;flex-direction:column;align-items:center;gap:12px}
 .cardtext{background:#141d2b;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.45;text-align:left}.cardtext p{margin:0 0 6px;color:#cfd8e6}
+.codebox{background:#1b2535;border:2px solid #34445c;border-radius:12px;color:#fff;font:700 28px system-ui;letter-spacing:.3em;text-align:center;width:180px;height:56px;text-transform:uppercase}
+.bigcode{font:800 84px system-ui;letter-spacing:.2em;color:#f3c54a;padding-left:.2em}
+.bigbtn:disabled{opacity:.4}

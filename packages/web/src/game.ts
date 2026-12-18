@@ -3,7 +3,7 @@ import type { Action, GameState, ScoredAction, Strategy } from "../../engine/src
 import { decks, hintBotId, makeBot } from "./data";
 
 export interface Setup {
-  mode: "bot" | "pass";
+  mode: "bot" | "pass" | "online"; // online: two devices, one seat each (see online.ts)
   deck0: string;
   deck1: string;
   bot: string;
@@ -39,8 +39,31 @@ export function describeAction(state: GameState, a: Action): string {
   }
 }
 
+/** What the UI needs from a game: implemented by `Game` (local or hosting) and `RemoteGame` (the guest's mirror in online play). */
+export interface GameView {
+  readonly setup: Setup;
+  readonly state: GameState;
+  readonly feed: string[];
+  readonly botSeat: 0 | 1 | null;
+  readonly acting: 0 | 1;
+  readonly over: boolean;
+  readonly hintBot: { name: string };
+  readonly logger: { toJsonl(): string };
+  readonly lastError?: string; // online guest: why the host refused the last move
+  subscribe(fn: () => void): () => void;
+  getVersion(): number;
+  legal(): Action[];
+  act(action: Action): void;
+  undo(): void;
+  cancel(): void;
+  canUndoBy(seat: 0 | 1): boolean;
+  canCancelBy(seat: 0 | 1): boolean;
+  hint(): ScoredAction[];
+  label(p: 0 | 1): string;
+}
+
 /** One game in progress: state, undo history, decision log and (optionally) a bot. A plain class so the UI can subscribe to it. */
-export class Game {
+export class Game implements GameView {
   state: GameState;
   readonly logger: DecisionLogger;
   readonly bot: Strategy | null;
@@ -108,6 +131,10 @@ export class Game {
     this.feed.length = snap.feedLen;
     this.touch();
   }
+
+  /** Undo / cancel only for the player who made the last move (matters when each player has their own device). */
+  canUndoBy(seat: 0 | 1): boolean { return this.history[this.history.length - 1]?.actor === seat; }
+  canCancelBy(seat: 0 | 1): boolean { return this.canCancel && this.history[this.history.length - 1]?.actor === seat; }
 
   /** A player who started an action that now waits on their own choice (target, "may", ...) can take the whole action back. */
   get canCancel(): boolean {
