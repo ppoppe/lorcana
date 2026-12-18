@@ -1,7 +1,7 @@
 # Project Plan — Lorcana Sim & iPad Trainer
 
 ## Next Up
-- Item 1.6 Tier 1: 16 of 34 cards registered (2 Woodys + 14 ready). Next: mechanisms in order — (1) ready + "can't quest this turn" (LeFou, Goofy, Daisy), (2) played-another-character-this-turn + optional "may" choice (Daisy, Pluto, Donald, Mirage, Chip, Mickey, Julieta), then Sneezy lore bonus, OnBanished (Sleepy, Wisp), statics (Bo Peep, Bullseye, The Queen), RC, MacGuffin, Violet. See data/tier1-oracle-lookup.md.
+- 1.6a continues: events + turn log (emit played/quested/banished; triggers watch any card; conditions read the turn log), then derived stats/modifiers, then conditions. Acceptance cards: LeFou, Mickey, Sleepy, Bo Peep/The Queen.
 
 ---
 
@@ -14,6 +14,12 @@
 - [ ] **1.6 Starter Decks — Tier 1 (Core Curve & Keywords):** Look up exact stats/abilities and implement the core characters from both *Wilds Unknown* decks:
   - *Amber/Emerald ("Playful Teamwork"):* Woody - Waiting for a Friend, Julieta Madrigal - Caring Baker, The Queen - Evil Ruler, RC - Remote-Controlled Car, Buzz Lightyear - Space Ranger, Merida - Defiant Daughter, Pluto - Vigilant Traveler, Bo Peep - Caring Shepherd, Bullseye - Loyal Horse, Hamish, Hubert & Harris - Troublemaking Triplets, Peter Pan - Searching Far and Wide, Agustin Madrigal - Exceptionally Kind, Woody - Leader of the Toys, Donald Duck - Distracted Traveler, Lord MacGuffin - Clever Swordsman, Tod - Nimble Fox, Chip - Team Player.
   - *Amethyst/Ruby ("Daring Heroics"):* Mr. Incredible - Bob Parr, Sleepy - Deep Sleeper, Will o' the Wisp - Forest Spirit, Frozone - Super Slick, Happy - Joyful Adventurer, LeFou - Instigator, Negaduck - Evil Doppelganger, Daisy Duck - Trendy Traveler, Mickey Mouse - Experienced Traveler, Rabbit - Fed Up, Sneezy - Startlingly Loud, Violet Parr - Learning New Powers, Elinor - Bespelled Queen, Mirage - Super Recruiter, Dash Parr - Super Speedy, Goofy - Marley's Clumsy Spirit, Winnie the Pooh - Hunny Wizard.
+- [ ] **1.6a Effect Architecture (before the remaining Tier 1 cards):** Replace up-front targeting and ad-hoc effects with a resolver. Follows Comprehensive Rules 7.7 (the Bag).
+  - [x] **Resolver + Bag:** abilities become `steps` (optional / target per step); frame stack for the effect being resolved; bag for triggered abilities (active player first, may order their own, pass to opponent, new triggers wait until the current effect finishes); generic pending choices (`target`, `confirm`, `order`, `pickFromTop`); actions drop `targetUid`/`supportTarget`.
+  - [ ] **Events + turn log:** emit played/quested/banished/challenged events; triggers may watch any card; conditions read the turn log ("played another character this turn").
+  - [ ] **Derived stats + modifiers:** `strength()`, `hasKeyword()`, `cost()` combine base, timed modifiers (this turn / until next turn) and statics; "can't quest" flags.
+  - [ ] **Condition vocabulary:** small and data-driven, only what the 34 Tier 1 cards and Tier 2 need.
+  - Acceptance cards: LeFou (ready + can't quest), Mickey Mouse - Experienced Traveler (log condition + "may"), Sleepy (banish event), Bo Peep or The Queen (static).
 - [ ] **1.7 Starter Decks — Tier 2 (Remaining Cards & Full 60-Card Lists):** Implement remaining cards and write `data/decks/wilds-unknown-amber-emerald.json` and `data/decks/wilds-unknown-amethyst-ruby.json`:
   - *Amber/Emerald remaining:* Hamm - Piggy Bank, Rex - Protective Dinosaur, Buzz Lightyear - On the Way, Jessie - Lively Cowgirl, Lenny - Toy Binoculars, Merida - Gifted Archer, Safety Rope, This Growing Pressure, Strange Things, Andy's Room - Home Base.
   - *Amethyst/Ruby remaining:* Edna Mode - Fashion Designer, Jack-Jack Parr - Incredible Potential, Mrs. Incredible - Super Stretchy, Negaduck - Public Enemy Number One, Frozone - Super Cool, Mushu's Rocket, Super Suit, Inner Strength, Hero Work, Super Relocation Program, Sleepy Hollow - The Bridge.

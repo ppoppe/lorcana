@@ -18,9 +18,9 @@ reg("k-support", { strength: 3 }, [{ kind: "Support" }]);
 reg("k-challenger", { strength: 1 }, [{ kind: "Challenger", value: 2 }]);
 reg("k-singer", { cost: 1 }, [{ kind: "Singer", value: 5 }]);
 reg("k-warded", {}, [{ kind: "Ward" }]);
-reg("k-song", { type: "Song", cost: 4, abilities: [{ name: "Tune", trigger: { kind: "OnPlay" }, effectId: "gainLore", params: { n: 2 } }] });
-reg("k-bolt", { type: "Action", cost: 1, abilities: [{ name: "Bolt", trigger: { kind: "OnPlay" }, effectId: "damage", params: { n: 1 }, target: "opposingCharacter" }] });
-reg("k-item", { type: "Item", cost: 1, abilities: [{ name: "Draw", trigger: { kind: "Activated", exert: true, inkCost: 1 }, effectId: "draw", params: { n: 1 } }] });
+reg("k-song", { type: "Song", cost: 4, abilities: [{ name: "Tune", trigger: { kind: "OnPlay" }, steps: [{ effectId: "gainLore", params: { n: 2 } }] }] });
+reg("k-bolt", { type: "Action", cost: 1, abilities: [{ name: "Bolt", trigger: { kind: "OnPlay" }, steps: [{ effectId: "damage", params: { n: 1 }, target: "opposingCharacter" }] }] });
+reg("k-item", { type: "Item", cost: 1, abilities: [{ name: "Draw", trigger: { kind: "Activated", exert: true, inkCost: 1 }, steps: [{ effectId: "draw", params: { n: 1 } }] }] });
 reg("k-place", { type: "Location", cost: 1, willpower: 5, moveCost: 1, lore: 1, strength: 0 });
 
 type Rec = Record<string, unknown>;
@@ -71,11 +71,17 @@ describe("keywords", () => {
     const n = reduce(s, { type: "PLAY_CARD", uid: h.uid, exerted: true });
     expect(n.players[0].play.find((c) => c.uid === h.uid)!.exerted).toBe(true);
   });
-  test("Support: adds strength to another character this turn only", () => {
+  test("Support: optional; adds strength to another character this turn only", () => {
     let s = game();
     const sup = inst("k-support"), ally = inst("k-vanilla");
     s.players[0].play.push(sup, ally);
-    s = reduce(s, { type: "QUEST", uid: sup.uid, supportTarget: ally.uid });
+    s = reduce(s, { type: "QUEST", uid: sup.uid });
+    expect(s.pending?.kind).toBe("confirm");
+    const declined = reduce(s, { type: "CONFIRM", accept: false });
+    expect(declined.pending).toBeNull();
+    expect(declined.players[0].play.find((c) => c.uid === ally.uid)!.strengthBonus).toBeUndefined();
+    s = reduce(s, { type: "CONFIRM", accept: true }); // one other character: target is automatic
+    expect(s.pending).toBeNull();
     expect(s.players[0].play.find((c) => c.uid === ally.uid)!.strengthBonus).toBe(3);
     s = reduce(s, { type: "PASS_TURN" });
     expect(s.players[0].play.find((c) => c.uid === ally.uid)!.strengthBonus).toBe(0);
@@ -87,15 +93,28 @@ describe("keywords", () => {
     s = reduce(s, { type: "CHALLENGE", attacker: c.uid, defender: d.uid });
     expect(s.players[1].discard).toHaveLength(1); // 1 + 2 = 3 damage >= willpower 3
   });
-  test("Ward: opposing effects cannot target; bolt hits non-ward", () => {
+  test("Ward: opposing effects cannot choose it, so the only legal target is automatic", () => {
     let s = game();
     const w = inst("k-warded"), v = inst("k-vanilla"), b = inst("k-bolt");
     s.players[1].play.push(w, v); s.players[0].hand.push(b); ink(s, 0, 1);
-    const targets = legalActions(s).filter((x) => x.type === "PLAY_CARD").map((x) => (x as Rec).targetUid);
-    expect(targets).toEqual([v.uid]);
-    expect(() => reduce(s, { type: "PLAY_CARD", uid: b.uid, targetUid: w.uid })).toThrow();
-    s = reduce(s, { type: "PLAY_CARD", uid: b.uid, targetUid: v.uid });
+    s = reduce(s, { type: "PLAY_CARD", uid: b.uid });
+    expect(s.pending).toBeNull();
     expect(s.players[1].play.find((c) => c.uid === v.uid)!.damage).toBe(1);
+    expect(s.players[1].play.find((c) => c.uid === w.uid)!.damage).toBe(0);
+    expect(s.players[0].discard.map((c) => c.uid)).toContain(b.uid);
+  });
+  test("targets are chosen when the effect resolves", () => {
+    let s = game();
+    const v1 = inst("k-vanilla"), v2 = inst("k-vanilla"), b = inst("k-bolt");
+    s.players[1].play.push(v1, v2); s.players[0].hand.push(b); ink(s, 0, 1);
+    s = reduce(s, { type: "PLAY_CARD", uid: b.uid });
+    expect(s.pending).toMatchObject({ kind: "target", options: [v1.uid, v2.uid] });
+    expect(s.players[0].discard).toHaveLength(0); // the action is still resolving
+    expect(() => reduce(s, { type: "PASS_TURN" })).toThrow();
+    expect(() => reduce(s, { type: "RESOLVE_CHOICE" })).toThrow();
+    s = reduce(s, { type: "RESOLVE_CHOICE", uid: v2.uid });
+    expect(s.players[1].play.find((c) => c.uid === v2.uid)!.damage).toBe(1);
+    expect(s.players[0].discard.map((c) => c.uid)).toContain(b.uid);
   });
 });
 

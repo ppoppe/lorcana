@@ -1,6 +1,6 @@
 import { actingPlayer, createGame, legalActions, reduce } from "./game";
 import { getCard } from "./registry";
-import type { Action, CardInstance, GameState } from "./types";
+import type { Action, CardInstance, GameState, PendingChoice } from "./types";
 
 /** First JSONL line: everything needed to replay the game deterministically. */
 export interface LogHeader {
@@ -32,7 +32,14 @@ export interface BoardSummary {
   oppPlay: PlayBrief[];
   oppHand: number;
   oppInk: number;
-  looked?: (CardBrief & { uid: number })[]; // top cards seen during a pending pick (legal actions refer to these uids)
+  pending?: PendingSummary; // the decision being asked, with the cards the legal actions refer to
+}
+
+export interface PendingSummary {
+  kind: "pickFromTop" | "target" | "confirm" | "order";
+  source?: string; // card id (or ability name for confirm/order entries) that caused the decision
+  cards?: (CardBrief & { uid: number })[]; // pickFromTop: top cards seen; target: the candidates
+  entries?: { id: number; source: string; name: string }[]; // order: waiting triggers
 }
 
 export interface DecisionRecord {
@@ -69,8 +76,30 @@ export function summarizeBoard(state: GameState, p: 0 | 1): BoardSummary {
     oppHand: opp.hand.length,
     oppInk: opp.inkwell.length,
   };
-  if (state.pending) board.looked = me.deck.slice(0, state.pending.n).map((c) => ({ uid: c.uid, ...brief(c) }));
+  if (state.pending) board.pending = summarizePending(state, state.pending);
   return board;
+}
+
+function summarizePending(state: GameState, pend: PendingChoice): PendingSummary {
+  const withUid = (c: CardInstance) => ({ uid: c.uid, ...brief(c) });
+  const inPlay = (uid: number): CardInstance | undefined =>
+    state.players[0].play.concat(state.players[1].play).find((c) => c.uid === uid);
+  switch (pend.kind) {
+    case "pickFromTop":
+      return { kind: pend.kind, cards: state.players[pend.player].deck.slice(0, pend.n).map(withUid) };
+    case "target":
+      return {
+        kind: pend.kind, source: inPlay(pend.sourceUid)?.defId,
+        cards: pend.options.map(inPlay).filter((c): c is CardInstance => !!c).map(withUid),
+      };
+    case "confirm":
+      return { kind: pend.kind, source: inPlay(pend.sourceUid)?.defId, entries: [{ id: 0, source: pend.name, name: pend.name }] };
+    case "order":
+      return {
+        kind: pend.kind,
+        entries: state.bag.filter((e) => pend.options.includes(e.id)).map((e) => ({ id: e.id, source: e.defId, name: e.name })),
+      };
+  }
 }
 
 export function makeDecisionRecord(state: GameState, legal: Action[], chosen: number): DecisionRecord {

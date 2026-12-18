@@ -21,8 +21,10 @@ export const wildsUnknownCards: CardDefinition[] = [
     abilities: [{
       name: "LET'S GO HOME",
       trigger: { kind: "OnPlay" },
-      effectId: "lookTopPick",
-      params: { n: 4, classification: "Toy", orLocationNamed: "Andy's Room" },
+      steps: [{
+        effectId: "lookTopPick",
+        params: { n: 4, classification: "Toy", orLocationNamed: "Andy's Room" },
+      }],
     }],
   },
 ];

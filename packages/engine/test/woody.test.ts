@@ -14,6 +14,9 @@ registerCard({
   classifications: ["Storyborn", "Ally"], strength: 1, willpower: 1, lore: 1, keywords: [], abilities: [],
 });
 
+const opts = (s: GameState): number[] | undefined =>
+  s.pending && "options" in s.pending ? s.pending.options : undefined;
+
 const WAF = "woody-waiting-for-a-friend";
 const LOTT = "woody-leader-of-the-toys";
 let uid = 5000;
@@ -60,7 +63,7 @@ describe("pilot cards", () => {
     const { s, lott, top } = setupLott(["w-other", WAF, "w-andys-room", "w-other"]);
     const deckBefore = s.players[0].deck.length;
     let n = reduce(s, { type: "PLAY_CARD", uid: lott.uid });
-    expect(n.pending?.options).toEqual([top[1]!.uid, top[2]!.uid]);
+    expect(opts(n)).toEqual([top[1]!.uid, top[2]!.uid]);
     expect(actingPlayer(n)).toBe(0);
     expect(() => reduce(n, { type: "PASS_TURN" })).toThrow();
     expect(() => reduce(n, { type: "RESOLVE_CHOICE", uid: top[0]!.uid })).toThrow(); // not eligible
@@ -76,7 +79,7 @@ describe("pilot cards", () => {
   test("Leader of the Toys: may take nothing; Andy's Room by name is eligible", () => {
     const { s, lott, top } = setupLott(["w-other", "w-other", "w-andys-room", "w-other"]);
     let n = reduce(s, { type: "PLAY_CARD", uid: lott.uid });
-    expect(n.pending?.options).toEqual([top[2]!.uid]);
+    expect(opts(n)).toEqual([top[2]!.uid]);
     const size = n.players[0].deck.length;
     n = reduce(n, { type: "RESOLVE_CHOICE" });
     expect(n.players[0].deck).toHaveLength(size);
@@ -101,7 +104,7 @@ describe("pilot cards", () => {
       stepLogged(n, 0, l);
       return l.lines[1] as DecisionRecord;
     })();
-    expect(rec.board.looked?.map((c) => c.uid)).toEqual(top.map((c) => c.uid));
+    expect(rec.board.pending?.cards?.map((c) => c.uid)).toEqual(top.map((c) => c.uid));
     expect(rec.action).toEqual({ type: "RESOLVE_CHOICE", uid: top[0]!.uid });
   });
 

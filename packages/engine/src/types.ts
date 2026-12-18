@@ -23,15 +23,44 @@ export type AbilityTrigger =
   | { kind: "Activated"; exert: boolean; inkCost: number }
   | { kind: "Static" };
 
-export type AbilityTarget = "none" | "ownCharacter" | "opposingCharacter" | "anyCharacter";
+export type AbilityTarget = "none" | "ownCharacter" | "ownOtherCharacter" | "opposingCharacter" | "anyCharacter";
 
-/** Effect payload is a registry key so card data stays JSON-serializable. */
+export type EffectParams = Record<string, number | string | boolean>;
+
+/** One step of an ability. Effect ids are registry keys so card data stays JSON-serializable. */
+export interface EffectStep {
+  effectId: string;
+  params?: EffectParams;
+  target?: AbilityTarget; // chosen when the step resolves; Ward blocks opposing choices
+  optional?: boolean; // "you may": the player is asked to confirm first
+}
+
 export interface AbilityDef {
   name: string;
   trigger: AbilityTrigger;
-  effectId: string;
-  target?: AbilityTarget; // omitted = no target; Ward blocks opposing choices
-  params?: Record<string, number | string | boolean>;
+  steps: EffectStep[];
+}
+
+/** A triggered ability waiting in the bag (Comprehensive Rules 7.7). */
+export interface BagEntry {
+  id: number;
+  player: 0 | 1; // controller
+  sourceUid: number;
+  defId: string;
+  name: string;
+  steps: EffectStep[];
+}
+
+/** An ability or action being resolved. Frames form a stack, so nested effects finish first. */
+export interface EffectFrame {
+  player: 0 | 1;
+  sourceUid: number;
+  name: string;
+  steps: EffectStep[];
+  index: number; // current step
+  stage: "start" | "confirmed" | "targeted";
+  target?: number;
+  discardCard?: CardInstance; // an action/song goes to the discard once it has finished resolving
 }
 
 export interface CardDefinition {
@@ -75,14 +104,12 @@ export interface PlayerState {
   mulliganDone: boolean;
 }
 
-/** A mid-resolution decision the acting player must answer before anything else happens. */
-export interface PendingChoice {
-  kind: "pickFromTop"; // look at top n of own deck; optionally take one option, rest go to the bottom
-  player: 0 | 1;
-  sourceUid: number;
-  n: number;
-  options: number[]; // uids among the top n that may be taken
-}
+/** A decision the named player must answer before resolution continues. */
+export type PendingChoice =
+  | { kind: "pickFromTop"; player: 0 | 1; sourceUid: number; n: number; options: number[] } // top n of deck; take one option or none
+  | { kind: "target"; player: 0 | 1; sourceUid: number; options: number[] }
+  | { kind: "confirm"; player: 0 | 1; sourceUid: number; name: string } // "you may"
+  | { kind: "order"; player: 0 | 1; options: number[] }; // bag entry ids; the player picks which resolves next
 
 export type Phase = "mulligan" | "main" | "gameOver";
 
@@ -95,16 +122,21 @@ export interface GameState {
   rngState: number;
   winner: 0 | 1 | null;
   pending: PendingChoice | null;
+  frames: EffectFrame[]; // effects being resolved; the last one is current
+  bag: BagEntry[];
+  bagPlayer: 0 | 1 | null; // player currently resolving from the bag
 }
 
 export type Action =
   | { type: "MULLIGAN"; uids: number[] } // empty = keep hand
   | { type: "INK_CARD"; uid: number }
-  | { type: "PLAY_CARD"; uid: number; shiftOnto?: number; exerted?: boolean; targetUid?: number }
-  | { type: "QUEST"; uid: number; supportTarget?: number }
+  | { type: "PLAY_CARD"; uid: number; shiftOnto?: number; exerted?: boolean }
+  | { type: "QUEST"; uid: number }
   | { type: "CHALLENGE"; attacker: number; defender: number }
-  | { type: "SING_SONG"; songUid: number; singerUid: number; targetUid?: number }
+  | { type: "SING_SONG"; songUid: number; singerUid: number }
   | { type: "MOVE_TO_LOCATION"; uid: number; locationUid: number }
-  | { type: "USE_ABILITY"; uid: number; abilityIndex: number; targetUid?: number }
-  | { type: "RESOLVE_CHOICE"; uid?: number } // answers state.pending; no uid = take nothing
+  | { type: "USE_ABILITY"; uid: number; abilityIndex: number }
+  | { type: "RESOLVE_CHOICE"; uid?: number } // answers a target / pickFromTop choice; no uid = take nothing
+  | { type: "CONFIRM"; accept: boolean } // answers a "you may"
+  | { type: "ORDER_BAG"; entry: number } // picks which waiting trigger resolves next
   | { type: "PASS_TURN" };

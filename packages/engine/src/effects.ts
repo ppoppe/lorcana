@@ -1,5 +1,6 @@
-import { banishCard, banishIfDead, draw, gainLore, locate } from "./game";
+import { banishCard, banishIfDead, draw, gainLore } from "./game";
 import { getCard, registerEffect } from "./registry";
+import { locate } from "./util";
 
 const num = (v: unknown, d = 1): number => (typeof v === "number" ? v : d);
 
@@ -41,4 +42,11 @@ registerEffect("lookTopPick", (s, c) => {
     return;
   }
   s.pending = { kind: "pickFromTop", player: c.player, sourceUid: c.sourceUid, n, options };
+});
+
+/** Support: add the source character's strength to the chosen character's strength this turn. */
+registerEffect("supportBoost", (s, c) => {
+  const src = locate(s, c.sourceUid);
+  const t = c.targetUid === undefined ? undefined : locate(s, c.targetUid);
+  if (src && t) t.card.strengthBonus = (t.card.strengthBonus ?? 0) + (getCard(src.card.defId).strength ?? 0) + (src.card.strengthBonus ?? 0);
 });
