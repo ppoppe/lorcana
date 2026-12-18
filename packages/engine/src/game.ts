@@ -382,8 +382,9 @@ function apply(state: GameState, action: Action): void {
 
   switch (action.type) {
     case "INK_CARD": {
-      moveCard(state, action.uid, "inkwell");
+      const inked = moveCard(state, action.uid, "inkwell");
       pl.inkedThisTurn = true;
+      if (inked) emit(state, { kind: "inked", player: p, uid: inked.uid, defId: inked.defId, cardType: getCard(inked.defId).type }, inked);
       return;
     }
     case "PLAY_CARD": {
@@ -394,7 +395,11 @@ function apply(state: GameState, action: Action): void {
       }
       return playCard(state, p, action.uid, !!action.exerted, price.ink, action.shiftOnto);
     }
-    case "SING_SONG": return playCard(state, p, action.songUid, false);
+    case "SING_SONG": {
+      const singer = find(pl.play, action.singerUid) as CardInstance;
+      emit(state, { kind: "sang", player: p, uid: singer.uid, defId: singer.defId, cardType: "Character" }, singer);
+      return playCard(state, p, action.songUid, false);
+    }
     case "QUEST": {
       const c = find(pl.play, action.uid) as CardInstance;
       gainLore(state, p, lore(state, c));

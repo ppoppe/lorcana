@@ -95,7 +95,7 @@ export interface StaticEffect {
 
 /** Something that happened. Triggers watch events; conditions read this turn's log of them. */
 export interface GameEvent {
-  kind: "played" | "quested" | "challenged" | "banished" | "left" | "damaged" | "healed" | "discarded";
+  kind: "played" | "quested" | "challenged" | "banished" | "left" | "damaged" | "healed" | "discarded" | "inked" | "sang";
   player: 0 | 1; // controller of the subject
   uid: number; // the card that was played / quested / challenged / banished
   defId: string;

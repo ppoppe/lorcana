@@ -21,3 +21,4 @@ export * from "./cards/set-archazia";
 export * from "./cards/set-expansion-1";
 export * from "./cards/set-expansion-2";
 export * from "./cards/set-expansion-3";
+export * from "./cards/set-expansion-4";
