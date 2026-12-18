@@ -24,6 +24,7 @@ const keywordOf = (a: Ab): string | undefined => {
     case "Evasive": case "Rush": case "Ward": case "Bodyguard": case "Support": case "Reckless": return `{ kind: "${a.keyword}" }`;
     case "Challenger": case "Singer": case "Resist": return n === undefined ? undefined : `{ kind: "${a.keyword}", value: ${n} }`;
     case "Shift": return n === undefined ? undefined : `{ kind: "Shift", cost: ${n} }`;
+    case "Vanish": return `{ kind: "Vanish" }`;
     case "Puppy Shift": return n === undefined ? undefined : `{ kind: "Shift", cost: ${n}, variant: "Puppy" }`;
     case "Universal Shift": return n === undefined ? undefined : `{ kind: "Shift", cost: ${n}, variant: "Universal" }`;
     default: return undefined;

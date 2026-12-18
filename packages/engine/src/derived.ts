@@ -133,10 +133,12 @@ export function matchesCard(
   if (f.names && !f.names.includes(def.name)) return false;
   if (f.classifications && !f.classifications.some((k) => def.classifications.includes(k))) return false;
   if (f.damaged && card.damage === 0) return false;
+  if (f.undamaged && card.damage > 0) return false;
   if (f.exerted !== undefined && card.exerted !== f.exerted) return false;
   if (f.minStrength !== undefined && stat(state, card, "strength", false) < f.minStrength) return false;
   if (f.minWillpower !== undefined && stat(state, card, "willpower", false) < f.minWillpower) return false;
   if (f.maxCost !== undefined && stat(state, card, "cost", false) > f.maxCost) return false;
+  if (f.hasCardUnder && !(card.under && card.under.length > 0)) return false;
   if (f.atSource && card.atLocation !== who.sourceUid) return false;
   if (f.hasKeyword && !keywordsOf(state, card, false).some((k) => k.kind === f.hasKeyword)) return false;
   return true;
@@ -170,7 +172,15 @@ export function eventMatches(state: GameState, f: EventFilter, ev: GameEvent, co
 export function conditionHolds(state: GameState, c: Condition, player: 0 | 1, sourceUid: number): boolean {
   switch (c.kind) {
     case "eventThisTurn":
-      return state.turnLog.some((e) => eventMatches(state, c.event, e, player, sourceUid));
+      return state.turnLog.filter((e) => eventMatches(state, c.event, e, player, sourceUid)).length >= (c.min ?? 1);
+    case "all":
+      return c.of.every((x) => conditionHolds(state, x, player, sourceUid));
+    case "opponentMoreLore":
+      return state.players[other(player)].lore > state.players[player].lore;
+    case "sourceShifted": {
+      const src = findCard(state, sourceUid)?.card;
+      return !!src?.under && src.under.length > 0;
+    }
     case "sourceExerted":
       return !!findCard(state, sourceUid)?.card.exerted;
     case "exists": {

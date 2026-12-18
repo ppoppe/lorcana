@@ -1,5 +1,6 @@
 import { emit } from "./resolver";
 import { banishCard, dealDamage, draw, gainLore, moveCard, playCard } from "./game";
+import { other as otherPlayer } from "./util";
 import { getCard, registerEffect } from "./registry";
 import { addModifier, matchesCard, strength } from "./derived";
 import { findCard, locate, other } from "./util";
@@ -24,7 +25,13 @@ registerEffect("banish", (s, c) => {
   for (const uid of c.targets) { const t = locate(s, uid); if (t) banishCard(s, t.p, t.card); }
 });
 registerEffect("ready", (s, c) => {
-  for (const uid of c.targets) { const t = locate(s, uid); if (t) t.card.exerted = false; }
+  for (const uid of c.targets) {
+    const t = locate(s, uid);
+    if (!t) continue;
+    const was = t.card.exerted;
+    t.card.exerted = false;
+    if (was) emit(s, { kind: "readied", player: t.p, uid, defId: t.card.defId, cardType: getCard(t.card.defId).type }, t.card);
+  }
 });
 registerEffect("discard", (s, c) => {
   for (const uid of c.targets) {
@@ -124,5 +131,29 @@ registerEffect("playFree", (s, c) => {
     if (findCard(s, uid)?.zone !== "hand") continue;
     playCard(s, c.player, uid, false, 0);
     if (c.params.rush) addModifier(s, uid, c.sourceUid, { kind: "keyword", keyword: { kind: "Rush" } }, { until: "endOfTurn" });
+    if (c.params.banishAtEnd) addModifier(s, uid, c.sourceUid, { kind: "flag", flag: "banishAtEnd" }, { until: "endOfTurn" });
   }
+});
+
+registerEffect("drawAll", (s, c) => { draw(s, c.player, c.params.n); draw(s, otherPlayer(c.player), c.params.n); });
+
+const intoInkwell = (s: Parameters<typeof moveCard>[0], uid: number, exerted: boolean): void => {
+  const f = findCard(s, uid);
+  if (!f || f.zone === "inkwell") return;
+  const moved = moveCard(s, uid, "inkwell");
+  if (!moved) return;
+  const placed = s.players[f.p].inkwell.find((x) => x.uid === uid);
+  if (placed) placed.exerted = exerted;
+  emit(s, { kind: "inked", player: f.p, uid, defId: moved.defId, cardType: getCard(moved.defId).type }, moved);
+};
+registerEffect("toInkwell", (s, c) => { for (const uid of c.targets) intoInkwell(s, uid, !!c.params.exerted); });
+registerEffect("topToInkwell", (s, c) => {
+  const top = s.players[c.player].deck[0];
+  if (top) intoInkwell(s, top.uid, !!c.params.exerted);
+});
+registerEffect("revealPlay", (s, c) => {
+  const top = s.players[c.player].deck[0];
+  if (!top || !c.params.types.includes(getCard(top.defId).type)) return;
+  moveCard(s, top.uid, "hand");
+  playCard(s, c.player, top.uid, !!c.params.exerted, 0);
 });

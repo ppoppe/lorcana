@@ -10,10 +10,10 @@
  */
 import { getCard, runEffect } from "./registry";
 import { abilitiesOf, conditionHolds, eventMatches, hasKeyword, matchesCard } from "./derived";
-import { checkGameState, finishTurn, moveCard } from "./game";
+import { banishCard, canPayInk, checkGameState, finishTurn, moveCard, payInk } from "./game";
 import { findCard, locate, other } from "./util";
 import type {
-  AbilityTrigger, Action, BagEntry, CardInstance, EffectFrame, EffectStep, GameEvent,
+  AbilityTrigger, Action, BagEntry, CardInstance, Count, EffectFrame, EffectStep, GameEvent,
   GameState, TargetFilter,
 } from "./types";
 
@@ -55,7 +55,7 @@ export function startAction(state: GameState, p: 0 | 1, card: CardInstance): voi
 }
 
 export function startAbility(state: GameState, p: 0 | 1, card: CardInstance, abilityIndex: number): void {
-  const ab = getCard(card.defId).abilities[abilityIndex];
+  const ab = abilitiesOf(state, card)[abilityIndex];
   if (!ab) throw new Error("No such ability");
   pushFrame(state, p, card.uid, ab.name, ab.steps);
 }
@@ -76,7 +76,13 @@ export function emit(state: GameState, ev: GameEvent, subject: CardInstance): vo
       state.bag.push({ id: state.nextUid++, player: owner, sourceUid: card.uid, defId: card.defId, name, steps, eventUid: ev.uid });
     };
     for (const ab of abilitiesOf(state, card)) {
-      if (ab.trigger.kind === "On" && eventMatches(state, ab.trigger.event, ev, owner, card.uid)) add(ab.name, ab.steps);
+      if (ab.trigger.kind !== "On" || !eventMatches(state, ab.trigger.event, ev, owner, card.uid)) continue;
+      if (ab.oncePerTurn) {
+        const key = `${card.uid}:${ab.name}`;
+        if (state.usedOnce.includes(key)) continue;
+        state.usedOnce.push(key);
+      }
+      add(ab.name, ab.steps);
     }
   }
 }
@@ -114,18 +120,21 @@ function runStep(state: GameState, f: EffectFrame): void {
   const skip = (): void => { f.index++; f.stage = "start"; f.prevRan = false; delete f.target; };
   if (step.ifPrevious && !f.prevRan) return skip();
   if (step.unlessPrevious && f.prevRan) return skip();
+  if (step.pay && !canPayInk(state, f.player, step.pay)) return skip();
   if (step.condition && !conditionHolds(state, step.condition, f.player, f.sourceUid)) return skip();
   const run = (targets: number[]): void => {
     f.index++; f.stage = "start"; f.prevRan = true; delete f.target; // move on first: the effect may set a pending choice or push a frame
     if (targets.length > 0) f.last = targets;
-    runEffect(state, step, { player: f.player, sourceUid: f.sourceUid, targets });
+    if (step.pay) payInk(state, f.player, step.pay);
+    if (typeof step.target === "object" && !step.target.all) targets = chosenBy(state, f, targets);
+    runEffect(state, step.scale ? scaled(step, countFor(state, f, step.scale, targets)) : step, { player: f.player, sourceUid: f.sourceUid, targets });
   };
   const filter = typeof step.target === "object" ? step.target : undefined;
   const options = filter ? validTargets(state, f.player, filter, f.sourceUid) : [];
   // Targets that need no choice: the last step's, the source card, the triggering card, or "all matching".
   let fixed: number[] | undefined;
   if (step.target === "previous") fixed = (f.last ?? []).filter((u) => findCard(state, u));
-  else if (step.target === "self") fixed = locate(state, f.sourceUid) ? [f.sourceUid] : [];
+  else if (step.target === "self") fixed = findCard(state, f.sourceUid) ? [f.sourceUid] : [];
   else if (step.target === "trigger") fixed = f.eventUid !== undefined && findCard(state, f.eventUid) ? [f.eventUid] : [];
   else if (filter?.all) fixed = options;
   if (fixed) {
@@ -208,4 +217,41 @@ export function answerPending(state: GameState, action: Action): void {
     }
   }
   state.pending = null;
+}
+
+/** How many of what a step's `scale` asks for. */
+function countFor(state: GameState, f: EffectFrame, c: Count, targets: number[]): number {
+  if (c.kind === "targetDamage") return targets[0] === undefined ? 0 : findCard(state, targets[0])?.card.damage ?? 0;
+  const who = { controller: f.player, sourceUid: f.sourceUid };
+  let n = 0;
+  for (const p of [0, 1] as const) for (const x of state.players[p].play) if (matchesCard(state, c.filter, x, p, who, ["Character"])) n++;
+  return n;
+}
+
+/** The step with its amount multiplied (draw/lore/damage/heal `n`, a stat change, or a discount). */
+function scaled(step: EffectStep, k: number): EffectStep {
+  const p = step.params as Record<string, unknown> | undefined;
+  if (!p) return step;
+  const out: Record<string, unknown> = { ...p };
+  if (typeof p.n === "number") out.n = p.n * k;
+  if (typeof p.ink === "number") out.ink = p.ink * k;
+  const mod = p.mod as { kind?: string; amount?: number } | undefined;
+  if (mod?.kind === "stat" && typeof mod.amount === "number") out.mod = { ...mod, amount: mod.amount * k };
+  return { ...step, params: out } as EffectStep;
+}
+
+/**
+ * Opponents' cards chosen by this step: tell watchers ("chosen" event: Archimedes) and apply Vanish
+ * (an action that chooses a Vanish character banishes it instead). Returns the targets left.
+ */
+function chosenBy(state: GameState, f: EffectFrame, targets: number[]): number[] {
+  const out: number[] = [];
+  for (const uid of targets) {
+    const t = findCard(state, uid);
+    if (!t || t.zone !== "play" || t.p === f.player) { out.push(uid); continue; }
+    emit(state, { kind: "chosen", player: t.p, uid, defId: t.card.defId, cardType: getCard(t.card.defId).type }, t.card);
+    if (f.discardCard && hasKeyword(state, t.card, "Vanish")) banishCard(state, t.p, t.card);
+    else out.push(uid);
+  }
+  return out;
 }

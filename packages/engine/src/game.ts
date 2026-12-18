@@ -26,7 +26,7 @@ export function createGame(
     turn: 1, active: first, phase: "mulligan",
     players: [newPlayer(), newPlayer()],
     nextUid: 1, rngState: seed >>> 0, winner: null,
-    pending: null, frames: [], modifiers: [], turnLog: [], bag: [], bagPlayer: null, playDiscounts: [], passing: false,
+    pending: null, frames: [], modifiers: [], turnLog: [], bag: [], bagPlayer: null, playDiscounts: [], usedOnce: [], passing: false,
   };
   for (const p of [0, 1] as const) {
     const pl = state.players[p];
@@ -67,7 +67,12 @@ function startTurn(state: GameState, skipDraw: boolean): void {
   const p = state.active;
   const pl = state.players[p];
   expireModifiers(state, { startOfTurnOf: p }); // "until the start of your next turn" ends
-  for (const c of pl.play) { c.exerted = false; c.dry = true; } // Ready + Set (ink dries)
+  const readied: CardInstance[] = [];
+  for (const c of pl.play) { // Ready + Set (ink dries)
+    if (c.exerted && !hasFlag(state, c, "cantReady")) { c.exerted = false; readied.push(c); }
+    c.dry = true;
+  }
+  for (const c of readied) emit(state, { kind: "readied", player: p, uid: c.uid, defId: c.defId, cardType: getCard(c.defId).type }, c);
   for (const c of pl.inkwell) c.exerted = false;
   pl.inkedThisTurn = false;
   for (const c of pl.play) { // Set: locations gain lore
@@ -81,10 +86,15 @@ function startTurn(state: GameState, skipDraw: boolean): void {
 export function finishTurn(state: GameState): void {
   const p = state.active;
   state.passing = false;
+  for (const m of state.modifiers.filter((x) => x.mod.kind === "flag" && x.mod.flag === "banishAtEnd")) { // "at the end of the turn, banish them"
+    const f = findCard(state, m.uid);
+    if (f?.zone === "play") banishCard(state, f.p, f.card);
+  }
   expireModifiers(state, "endOfTurn"); // "this turn" effects end
   expireModifiers(state, { endOfTurnOf: p }); // "during their next turn" effects end
   state.turnLog = [];
   state.playDiscounts = [];
+  state.usedOnce = [];
   state.active = other(p);
   state.turn += 1;
   startTurn(state, false);
@@ -126,6 +136,14 @@ function mkCost(state: GameState, p: 0 | 1, spec: { ink?: number; exert?: number
   }
   return c;
 }
+
+/** Pay `n` ink now (for "you may pay N ink" steps). False, with nothing paid, if the ink isn't there. */
+export function payInk(state: GameState, p: 0 | 1, n: number): boolean {
+  if (n > readyInk(state.players[p])) return false;
+  pay(state, p, { ink: n, exert: [] });
+  return true;
+}
+export const canPayInk = (state: GameState, p: 0 | 1, n: number): boolean => n <= readyInk(state.players[p]);
 
 function pay(state: GameState, p: 0 | 1, cost: Cost): void {
   const pl = state.players[p];
@@ -302,6 +320,7 @@ export function banishCard(state: GameState, p: 0 | 1, c: CardInstance, inChalle
 
 /** All damage goes through here: Resist reduces it. */
 export function dealDamage(state: GameState, card: CardInstance, n: number): void {
+  if (hasFlag(state, card, "cantBeDamaged")) return;
   const resist = getKeyword(state, card, "Resist")?.value ?? 0;
   const dealt = Math.max(0, n - resist);
   card.damage += dealt;
