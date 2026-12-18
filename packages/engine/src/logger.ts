@@ -18,10 +18,7 @@ interface PlayBrief { id: string; ex: boolean; dmg: number; dry: boolean }
 /** Extra context on mulligan decisions so analysis can guess why a hand was kept or sent back. */
 export interface MulliganContext {
   onPlay: boolean; // acting player is the starting player (skips first draw)
-  hand: CardBrief[]; // full opening hand
-  inkable: number;
-  cheap: number; // cards costing <= 3
-  avgCost: number;
+  hand: CardBrief[]; // full opening hand; counts/averages are derived at analysis time
   bottomed: string[]; // card ids sent back (empty = kept)
 }
 
@@ -89,13 +86,9 @@ export function makeDecisionRecord(state: GameState, legal: Action[], chosen: nu
   };
   if (state.phase === "mulligan" && action.type === "MULLIGAN") {
     const hand = state.players[player].hand;
-    const briefs = hand.map(brief);
     rec.mulligan = {
       onPlay: state.active === player,
-      hand: briefs,
-      inkable: briefs.filter((c) => c.inkable).length,
-      cheap: briefs.filter((c) => c.cost <= 3).length,
-      avgCost: briefs.length ? Math.round((briefs.reduce((s, c) => s + c.cost, 0) / briefs.length) * 100) / 100 : 0,
+      hand: hand.map(brief),
       bottomed: hand.filter((c) => action.uids.includes(c.uid)).map((c) => c.defId),
     };
   }
