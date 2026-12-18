@@ -1,7 +1,8 @@
 # Project Plan — Lorcana Sim & iPad Trainer
 
 ## Next Up
-- 2.1 and 2.2 done: `Strategy` interface, JSON `StrategyDef` rules language (`CONDITIONS` vocabulary in `strategy.ts`), `RandomBot`, and three JSON bots in `data/strategies/` (tempo-quest, board-control, aggressive). Next: 2.3 Monte Carlo CLI in `packages/sim` (use `playGame`; partial mulligans are not in `legalActions`, so logging them needs the logger to record the action itself).
+- 2.1-2.3 done. Run sims with `npm run sim -w @lorcana/sim -- grid --games 1000` (or `run --a bot@deck --b bot@deck`; add `--out file.csv`). Next: Phase 3 (iPad PWA, `packages/web`), starting at 3.1; the Bot Hint overlay reads `evaluateActions()`.
+- Perf: ~90 games/s on 8 threads; `structuredClone` in `reduce` is now the top cost if more speed is needed. Typecheck sim with `npx tsc --noEmit -p packages/sim` (it has Node types; the root config does not).
 - Strategy editing by the user's son is deferred until after Phase 3. Known approximations: Lenny "once per turn" only while exerted; Strange Things = two optional picks; challenge triggers resolve after damage; Reckless not enforced.
 
 ---
@@ -29,7 +30,7 @@
 ## Phase 2: Strategy Bots & Monte Carlo Runner (`packages/engine` + `packages/sim`)
 - [x] **2.1 Pluggable `Strategy` Interface:** Define `chooseMulligan(hand, state)` and `evaluateActions(state, legalActions) -> ScoredAction[]`.
 - [x] **2.2 Baseline Heuristic Bots:** Implement `RandomBot`, `TempoQuestBot` (prioritizes curve + safe questing), and `BoardControlBot` (prioritizes favorable challenges + removal).
-- [ ] **2.3 Multi-Threaded Monte Carlo CLI:** Build `packages/sim` using Node `worker_threads` to run $N$ games (50/50 play/draw split) and report win %, average victory turn, lore differential, and ink-screw rate.
+- [x] **2.3 Multi-Threaded Monte Carlo CLI:** Build `packages/sim` using Node `worker_threads` to run $N$ games (50/50 play/draw split) and report win %, average victory turn, lore differential, and ink-screw rate.
 
 ## Phase 3: iPad PWA & Deck Builder (`packages/web`)
 - [ ] **3.1 Touch-First Game Board:** Build landscape React board (Play vs. Bot + Pass-and-Play privacy curtain), tap-to-select/target interactions, and optional **"Bot Hint"** overlay showing `evaluateActions()` scores.

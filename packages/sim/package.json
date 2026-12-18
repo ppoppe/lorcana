@@ -2,5 +2,9 @@
   "name": "@lorcana/sim",
   "version": "0.0.0",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/cli.ts src/worker.ts --bundle --platform=node --format=esm --target=node20 --outdir=dist --out-extension:.js=.mjs --log-level=warning",
+    "sim": "npm run build --silent && node dist/cli.mjs"
+  }
 }

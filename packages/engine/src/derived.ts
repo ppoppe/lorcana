@@ -27,8 +27,9 @@ export function abilitiesOf(state: GameState, card: CardInstance): AbilityDef[] 
 function modsFor(state: GameState, card: CardInstance, statics: boolean): Mod[] {
   const out: Mod[] = [];
   for (const m of state.modifiers) if (m.uid === card.uid) out.push(m.mod);
+  if (!statics) return out;
   const here = findCard(state, card.uid);
-  if (!statics || !here) return out;
+  if (!here) return out;
   // Static sources: cards in play, plus the card itself while in hand (its own "pay less" abilities work from hand).
   const sources: { p: 0 | 1; src: CardInstance }[] = [];
   for (const p of [0, 1] as const) for (const src of state.players[p].play) sources.push({ p, src });

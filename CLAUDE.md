@@ -16,7 +16,7 @@ A TypeScript monorepo for simulating *Disney Lorcana* strategies via Monte Carlo
 - **Concise summaries:** Keep status updates under 4 bullet points. Explain non-obvious TypeScript idioms in 1 sentence max, only when first introduced.
 - **Quiet CLI commands:** Always use compact flags so tool output stays small:
   - Tests: `npx vitest run --reporter=dot` (target single test files when iterating)
-  - Typecheck: `npx tsc --noEmit`
+  - Typecheck: `npx tsc --noEmit && npx tsc --noEmit -p packages/sim` (sim has Node types; the root config deliberately does not, so the engine stays Node-free)
   - Install: `npm install --silent`
 - **Targeted edits:** Prefer surgical edits over rewriting whole files. Do not re-read files already read in this session unless modified externally.
 - **MCP restraint:** Use `lorcana-oracle` (if configured) or LorcanaJSON only when implementing new card definitions; batch card lookups rather than querying one card at a time.
