@@ -67,6 +67,19 @@ export function optionsFor(state: GameState, uid: number, legal: Action[]): Opti
   return opts;
 }
 
+/** Why `uid` can't quest, in plain words; undefined if it can. */
+export function whyCantQuest(state: GameState, uid: number): string | undefined {
+  const f = findCard(state, uid);
+  if (!f || f.zone !== "play") return undefined;
+  const c = f.card, def = getCard(c.defId);
+  if (def.type !== "Character") return `${def.name} isn't a character`;
+  if (c.exerted) return `${def.name} is exerted`;
+  if (!c.dry) return `${def.name} was just played`;
+  if (hasFlag(state, c, "cantQuest")) return `${def.name} can't quest this turn`;
+  if (actionCost(state, c, "quest") > readyInk(state, f.p)) return `${def.name} needs more ink to quest`;
+  return undefined;
+}
+
 /** Why `attackerUid` can't challenge (`defenderUid`, or anything when omitted), in plain words; undefined if it can. Mirrors the engine's challenge rules. */
 export function whyCantChallenge(state: GameState, attackerUid: number, defenderUid?: number): string | undefined {
   const f = findCard(state, attackerUid);
@@ -110,8 +123,7 @@ export function whyNot(state: GameState, uid: number): string {
     if (def.type !== "Character") return `${def.name} has nothing to do right now`;
     if (f.card.exerted) return `${def.name} is exerted`;
     if (!f.card.dry) return `${def.name} was just played`;
-    const quest = hasFlag(state, f.card, "cantQuest") ? "can't quest this turn" : "can't quest";
-    return `${def.name} ${quest}, and can't challenge: ${whyCantChallenge(state, uid) ?? "no legal target"}`;
+    return `${def.name} can't quest (${whyCantQuest(state, uid)?.replace(`${def.name} `, "") ?? "not now"}) or challenge (${whyCantChallenge(state, uid) ?? "no legal target"})`;
   }
   return `${cardName(state, uid)} has no legal moves`;
 }

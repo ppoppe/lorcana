@@ -84,3 +84,41 @@ describe("web Game session", () => {
     for (const a of legal) { const u = sourceUid(a); if (u !== undefined) for (const o of optionsFor(s, u, legal)) if (o.action) expect(legal).toContainEqual(o.action); }
   });
 });
+
+describe("cancelling a started action", () => {
+  /** A main-phase game where player 0 has `cardId` in hand, plenty of ink, and two characters in play (so targets are a real choice). */
+  function ready(cardId: string) {
+    const g = new Game({ ...setup(21, "pass"), deck0: decks[1]?.id ?? "" }); // the Amethyst/Ruby deck has LeFou
+    const s = structuredClone(g.state);
+    s.phase = "main"; s.turn = 5; s.active = 0;
+    for (const p of [0, 1] as const) for (const pl of [s.players[p]]) { pl.mulliganDone = true; }
+    const pl = s.players[0];
+    const takeFrom = (list: typeof pl.deck, id: string) => { const i = list.findIndex((c) => c.defId === id); return i < 0 ? undefined : list.splice(i, 1)[0]; };
+    const find = (id: string) => takeFrom(pl.deck, id) ?? takeFrom(pl.hand, id)!;
+    pl.hand.push(find(cardId));
+    for (let i = 0; i < 6; i++) pl.inkwell.push(pl.deck.shift()!);
+    const chars = pl.deck.filter((c) => getCard(c.defId).type === "Character").slice(0, 2);
+    for (const c of chars) { pl.deck.splice(pl.deck.indexOf(c), 1); c.dry = true; pl.play.push(c); }
+    g.state = s;
+    return { g, uid: pl.hand[pl.hand.length - 1]!.uid };
+  }
+
+  it("takes a played card back, with its ink, when the player cancels a target choice", () => {
+    const { g, uid } = ready("lefou-instigator");
+    const before = g.state;
+    g.act({ type: "PLAY_CARD", uid });
+    expect(g.state.pending?.kind).toBeDefined();
+    expect(g.canCancel).toBe(true);
+    g.cancel();
+    expect(g.state).toBe(before); // exactly the state before the card was played
+    expect(g.state.players[0].hand.some((c) => c.uid === uid)).toBe(true);
+    expect(g.state.pending).toBeNull();
+  });
+
+  it("offers no cancel when nothing is pending, or when the choice belongs to the other player", () => {
+    const { g, uid } = ready("lefou-instigator");
+    expect(g.canCancel).toBe(false);
+    g.act({ type: "INK_CARD", uid: g.state.players[0].hand.find((c) => c.uid !== uid)?.uid ?? uid });
+    expect(g.canCancel).toBe(false);
+  });
+});

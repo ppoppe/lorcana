@@ -11,7 +11,7 @@ export interface Setup {
   seed: number;
 }
 
-interface Snapshot { state: GameState; logLen: number; feedLen: number }
+interface Snapshot { state: GameState; logLen: number; feedLen: number; actor: 0 | 1 }
 
 const same = (a: Action, b: Action): boolean => JSON.stringify(a) === JSON.stringify(b);
 
@@ -91,7 +91,7 @@ export class Game {
     if (idx < 0) throw new Error(`Illegal action ${JSON.stringify(action)}`);
     const before = this.state;
     const who = this.acting;
-    const snap: Snapshot = { state: before, logLen: this.logger.lines.length, feedLen: this.feed.length };
+    const snap: Snapshot = { state: before, logLen: this.logger.lines.length, feedLen: this.feed.length, actor: who };
     this.logger.record(before, logged, idx);
     this.state = reduce(before, action);
     this.feed.push(`${this.label(who)} ${describeAction(before, action)}`);
@@ -107,6 +107,20 @@ export class Game {
     this.logger.lines.length = snap.logLen;
     this.feed.length = snap.feedLen;
     this.touch();
+  }
+
+  /** A player who started an action that now waits on their own choice (target, "may", ...) can take the whole action back. */
+  get canCancel(): boolean {
+    const last = this.history[this.history.length - 1];
+    return !!this.state.pending && !!last && last.actor === this.state.pending.player;
+  }
+
+  /** Undo back to the last settled position, i.e. before the action that started the pending choice. */
+  cancel(): void {
+    while (this.history.length > 0) {
+      this.undo();
+      if (!this.state.pending) break;
+    }
   }
 
   /** Let the bot make one move; returns false when it is not the bot's decision. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createGame, getCard } from "../../engine/src/index";
-import { whyCantChallenge, whyNot } from "../src/moves";
+import { whyCantChallenge, whyCantQuest, whyNot } from "../src/moves";
 import { decks } from "../src/data";
 
 /** A game with one chosen card from each deck moved into play (ready, dry), turn 3 so nothing is "just played". */
@@ -27,5 +27,16 @@ describe("why a challenge is not possible", () => {
     const e = scenario("goofy-marleys-clumsy-spirit", "sleepy-deep-sleeper");
     e.d.exerted = true;
     expect(whyCantChallenge(e.s, e.a.uid, e.d.uid)).toBeUndefined();
+  });
+});
+
+describe("why a quest is not possible", () => {
+  it("allows a ready, dry character and explains exerted / just-played ones", () => {
+    const { s, a } = scenario("goofy-marleys-clumsy-spirit", "sleepy-deep-sleeper");
+    expect(whyCantQuest(s, a.uid)).toBeUndefined();
+    a.exerted = true;
+    expect(whyCantQuest(s, a.uid)).toMatch(/exerted/);
+    a.exerted = false; a.dry = false;
+    expect(whyCantQuest(s, a.uid)).toMatch(/just played/);
   });
 });

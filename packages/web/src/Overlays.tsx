@@ -84,6 +84,7 @@ export function PileModal({ state, seat, title, onClose, onInspect }: { state: G
 /** A decision the engine is waiting on that does not fit in target mode on the board. */
 export function PendingModal({ game, pend }: { game: Game; pend: PendingChoice }) {
   const s = game.state;
+  const cancel = game.canCancel ? <button className="opt cancelbtn" onClick={() => game.cancel()}>↩ Cancel (take back this move)</button> : null;
   const src = (uid: number): string => cardName(s, uid);
   switch (pend.kind) {
     case "confirm":
@@ -92,7 +93,7 @@ export function PendingModal({ game, pend }: { game: Game; pend: PendingChoice }
           <div className="withcard">
             <SourceCard state={s} uid={pend.sourceUid} />
             <div><h3>{src(pend.sourceUid)}</h3><p>{pend.name}: do you want to use it? (Read the card to see what it does.)</p>
-              <div className="row"><button className="opt" onClick={() => game.act({ type: "CONFIRM", accept: true })}>Yes</button><button className="opt alt" onClick={() => game.act({ type: "CONFIRM", accept: false })}>No thanks</button></div></div>
+              <div className="row"><button className="opt" onClick={() => game.act({ type: "CONFIRM", accept: true })}>Yes</button><button className="opt alt" onClick={() => game.act({ type: "CONFIRM", accept: false })}>No thanks</button></div>{cancel && <div className="row">{cancel}</div>}</div>
           </div>
         </Modal>
       );
@@ -107,6 +108,7 @@ export function PendingModal({ game, pend }: { game: Game; pend: PendingChoice }
               onTap={pend.options.includes(c.uid) ? () => game.act({ type: "RESOLVE_CHOICE", uid: c.uid }) : undefined} />
           ))}</div>
           <div className="row"><button className="opt alt" onClick={() => game.act({ type: "RESOLVE_CHOICE" })}>Take nothing</button></div>
+          {cancel && <div className="row">{cancel}</div>}
           </div></div>
         </Modal>
       );
@@ -120,6 +122,7 @@ export function PendingModal({ game, pend }: { game: Game; pend: PendingChoice }
           <div className="pickrow wrap">{cards.map((f) => (
             <CardView key={f.card.uid} defId={f.card.defId} inst={f.card} state={s} size={11} cls="can" onTap={() => game.act({ type: "RESOLVE_CHOICE", uid: f.card.uid })} />
           ))}</div>
+          {cancel && <div className="row">{cancel}</div>}
           </div></div>
         </Modal>
       );
@@ -131,7 +134,7 @@ export function PendingModal({ game, pend }: { game: Game; pend: PendingChoice }
           <h3>Several abilities triggered</h3><p>Choose which resolves first.</p>
           <div className="row col">{entries.map((e, i) => (
             <button key={e.id} className="opt tall" onClick={() => game.act({ type: "ORDER_BAG", entry: e.id })}><SourceCard state={s} uid={e.sourceUid} w={90} />{getCard(e.defId).name} · {e.name}<span className="pill">{i + 1}</span></button>
-          ))}</div>
+          ))}{cancel}</div>
         </Modal>
       );
     }

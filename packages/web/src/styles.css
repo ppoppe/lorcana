@@ -118,3 +118,5 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 .srcpanel{position:absolute;left:18px;top:300px;z-index:22;pointer-events:none}
 .srccard{flex:none}
 .opt.tall{height:auto;padding:8px 18px 8px 8px;justify-content:flex-start}
+.opt.cancelbtn{background:#3a2a2a;font-weight:500;font-size:13px;height:38px}
+.row.col .opt.cancelbtn{align-self:center}

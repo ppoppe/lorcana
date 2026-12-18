@@ -6,7 +6,7 @@ import { bots } from "./data";
 import { CardView } from "./CardView";
 import { cardName, describeAction } from "./game";
 import type { Game } from "./game";
-import { optionsFor, sourceUid, whyCantChallenge, whyNot } from "./moves";
+import { optionsFor, sourceUid, whyCantChallenge, whyCantQuest, whyNot } from "./moves";
 import type { Option } from "./moves";
 import { BotInfoModal, ConfirmModal, InspectModal, Modal, PendingModal, PileModal, SourceCard } from "./Overlays";
 import type { Inspected } from "./Overlays";
@@ -98,6 +98,11 @@ export function Board({ game, viewer, onMenu }: { game: Game; viewer: 0 | 1; onM
       for (const o of opts) { const a = o.targets?.get(t); if (a) { game.act(a); return; } }
     }
     const inHand = me.hand.some((c) => c.uid === uid);
+    if (zone === "quest" && !inHand) { // a character dropped on your lore box quests
+      const q = legal.find((m) => m.type === "QUEST" && m.uid === uid);
+      if (q) game.act(q); else flash(`Can't quest: ${whyCantQuest(s, uid) ?? "not now"}`);
+      return;
+    }
     if (onCard && !inHand) { // a character dropped on a card that gives no legal move: say why
       const t = Number(onCard.dataset.uid);
       flash(them.play.some((c) => c.uid === t) ? `Can't challenge: ${whyCantChallenge(s, uid, t) ?? "not now"}` : "Can't drop it there");
@@ -114,6 +119,7 @@ export function Board({ game, viewer, onMenu }: { game: Game; viewer: 0 | 1; onM
   for (const o of dragOpts) o.targets?.forEach((_a, t) => dragTargets.add(t));
   const dragInHand = drag ? me.hand.some((c) => c.uid === drag.uid) : false;
   const dropPlayOk = dragInHand && dragOpts.some((o) => o.action?.type === "PLAY_CARD");
+  const dropQuestOk = !dragInHand && dragOpts.some((o) => o.action?.type === "QUEST");
   const dropInkOk = dragInHand && dragOpts.some((o) => o.action?.type === "INK_CARD");
 
   const tap = (uid: number, owner: 0 | 1): void => {
@@ -175,7 +181,7 @@ export function Board({ game, viewer, onMenu }: { game: Game; viewer: 0 | 1; onM
 
   const inkTiles = (seat: 0 | 1): ReactNode => s.players[seat].inkwell.map((c) => <i key={c.uid} className={c.exerted ? "ex" : ""} />);
   const loreBox = (seat: 0 | 1, name: string, onName?: () => void): ReactNode => (
-    <div className="box lorebox">
+    <div className={`box lorebox ${seat === viewer && dropQuestOk ? "dropok" : ""}`} data-drop={seat === viewer ? "quest" : undefined}>
       <span className="who" onPointerUp={onName}>{name}{onName ? " ⓘ" : ""}</span>
       <div className="lorebig">{s.players[seat].lore}<small> / {LORE_TO_WIN}</small></div>
       <div className="bar"><i style={{ width: `${Math.min(100, (s.players[seat].lore / LORE_TO_WIN) * 100)}%` }} /></div>
@@ -229,7 +235,7 @@ export function Board({ game, viewer, onMenu }: { game: Game; viewer: 0 | 1; onM
       {drag && (() => { const c = me.hand.find((x) => x.uid === drag.uid) ?? me.play.find((x) => x.uid === drag.uid); return c ? <div className="dragghost" style={{ left: drag.x, top: drag.y }}><CardView defId={c.defId} inst={c} state={s} size={11} /></div> : null; })()}
       {toast && <div className="toast">{toast}</div>}
       {targeting && !pend && <div className="banner"><span>{targeting.prompt} tap a red target</span><button className="cancel" onClick={() => setTargeting(null)}>Cancel</button></div>}
-      {pendMap && pend?.kind === "target" && <><div className="banner"><span>{cardName(s, pend.sourceUid)}: choose a target</span></div><div className="srcpanel"><SourceCard state={s} uid={pend.sourceUid} w={200} /></div></>}
+      {pendMap && pend?.kind === "target" && <><div className="banner"><span>{cardName(s, pend.sourceUid)}: choose a target</span>{game.canCancel && <button className="cancel" onClick={() => game.cancel()}>↩ Cancel</button>}</div><div className="srcpanel"><SourceCard state={s} uid={pend.sourceUid} w={200} /></div></>}
 
       {selCard && sheetPos && selOptions.length > 0 && (
         <div className={`sheet ${sheetPos.below ? "below" : ""}`} style={{ left: sheetPos.x, top: sheetPos.y, transform: `translate(-50%, ${sheetPos.below ? "14px" : "calc(-100% - 14px)"})` }}>
