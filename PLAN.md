@@ -1,7 +1,7 @@
 # Project Plan — Lorcana Sim & iPad Trainer
 
 ## Next Up
-- Hosting: pushing main deploys via GitHub Pages once the repo is public and Settings > Pages > Source = GitHub Actions (site: https://ppoppe.github.io/lorcana/). Later idea: in-app art download to the iPad (the image server blocks cross-origin fetch(), so it needs a service-worker image cache or a file import; test on the iPad). Then 3.2 Deck Builder, 3.4 log export.
+- 3.1 and 3.3 done and live at https://ppoppe.github.io/lorcana/ (pushing main redeploys; card art is local-only via `npm run cards:images`, hosted app uses CSS cards). Titus playtests next: collect his feedback, fix engine/UI bugs first, then 3.2 Deck Builder, 3.4 log export, 3.5 table backgrounds, in-app art download idea (needs iPad testing).
 - 2.1-2.3 done. Run sims with `npm run sim -w @lorcana/sim -- grid --games 1000` (or `run --a bot@deck --b bot@deck`; add `--out file.csv`). Next: Phase 3 (iPad PWA, `packages/web`), starting at 3.1; the Bot Hint overlay reads `evaluateActions()`.
 - Perf: ~90 games/s on 8 threads; `structuredClone` in `reduce` is now the top cost if more speed is needed. Typecheck sim with `npx tsc --noEmit -p packages/sim` (it has Node types; the root config does not).
 - Strategy editing by the user's son is deferred until after Phase 3. Known approximations: Lenny "once per turn" only while exerted; Strange Things = two optional picks; challenge triggers resolve after damage; Reckless not enforced.
