@@ -7,7 +7,7 @@ import aggressive from "../../../data/strategies/aggressive.json";
 import {
   RandomBot, ScriptedStrategy, chooseAction, createGame, legalActions, playGame, reduce, resolveStrategy, validateStrategy,
 } from "../src/index";
-import type { CardInstance, GameState, StrategyDef, StrategyLibrary } from "../src/index";
+import type { CardInstance, GameState, Strategy, StrategyDef, StrategyLibrary } from "../src/index";
 
 const expand = (d: { cards: Record<string, number> }): string[] => Object.entries(d.cards).flatMap(([id, n]) => Array<string>(n).fill(id));
 const AE = expand(amberEmerald), AR = expand(amethystRuby);
@@ -139,17 +139,25 @@ describe("playing games", () => {
     const r1 = playGame([a!, a!], [AE, AR], 21), r2 = playGame([a!, a!], [AE, AR], 21);
     expect(r1.state).toEqual(r2.state);
   });
-  test("every scripted bot beats the random bot most of the time", () => {
+  // Mirror matches (same deck on both sides) so the deck can't help one side; seat and play/draw are balanced.
+  test("every scripted bot beats the random bot with the same deck, on the play and on the draw", () => {
+    const rates: string[] = [];
     for (const bot of bots()) {
-      let wins = 0, games = 0;
-      for (let seed = 1; seed <= 24; seed++) {
-        for (const first of [0, 1] as const) {
-          const r = playGame(first === 0 ? [bot, new RandomBot(seed)] : [new RandomBot(seed), bot], [AE, AR], seed, 0);
-          games++;
-          if (r.state.winner === (first === 0 ? 0 : 1)) wins++;
+      for (const [deckName, deck] of [["Amber/Emerald", AE], ["Amethyst/Ruby", AR]] as const) {
+        for (const onPlay of [true, false]) {
+          let wins = 0, games = 0;
+          for (let seed = 1; seed <= 20; seed++) {
+            const botSeat = (seed % 2) as 0 | 1; // alternate seats; the starting player is chosen by onPlay
+            const first = onPlay ? botSeat : ((1 - botSeat) as 0 | 1);
+            const players: [Strategy, Strategy] = botSeat === 0 ? [bot, new RandomBot(seed)] : [new RandomBot(seed), bot];
+            const r = playGame(players, [[...deck], [...deck]], seed, first);
+            games++;
+            if (r.state.winner === botSeat) wins++;
+          }
+          rates.push(`${bot.name} ${deckName} ${onPlay ? "on the play" : "on the draw"}: ${wins}/${games}`);
+          expect(wins / games, rates[rates.length - 1]).toBeGreaterThan(0.75);
         }
       }
-      expect(wins / games, `${bot.name} win rate`).toBeGreaterThan(0.8);
     }
   });
 });
