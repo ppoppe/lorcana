@@ -14,6 +14,14 @@ try {
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
   await page.goto("http://localhost:4173/");
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await page.reload(); // now controlled by the service worker
+  await page.waitForTimeout(500);
+  await ctx.setOffline(true);
+  await page.reload();
+  check("app loads offline from the service worker cache", await page.getByText("New game").isVisible());
+  check("manifest is linked", (await page.locator('link[rel="manifest"]').count()) === 1);
+  await ctx.setOffline(false);
   await page.getByText("Start", { exact: true }).click();
   // the bot may mulligan first; wait for our screen
   await page.getByText("Opening hand").waitFor();
