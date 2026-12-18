@@ -8,13 +8,13 @@ import { describeAction } from "./game";
 import type { Game } from "./game";
 import { optionsFor, sourceUid, whyNot } from "./moves";
 import type { Option } from "./moves";
-import { BotInfoModal, ConfirmModal, InspectModal, PendingModal, PileModal } from "./Overlays";
+import { BotInfoModal, ConfirmModal, InspectModal, Modal, PendingModal, PileModal } from "./Overlays";
 import type { Inspected } from "./Overlays";
 
 export const STAGE_W = 1180, STAGE_H = 820;
 
 interface Targeting { prompt: string; map: Map<number, Action> }
-type Modal = null | { kind: "pass" } | { kind: "menu" } | { kind: "bot" } | { kind: "pile"; seat: 0 | 1 };
+type Modal = null | { kind: "pass" } | { kind: "menu" } | { kind: "leave" } | { kind: "bot" } | { kind: "pile"; seat: 0 | 1 };
 
 /** Font size (px) that makes a row of cards fit the play area; exerted cards take extra width. */
 function rowFont(cards: CardInstance[]): number {
@@ -37,6 +37,8 @@ export function Board({ game, viewer, onMenu }: { game: Game; viewer: 0 | 1; onM
   const [inspect, setInspect] = useState<Inspected | null>(null);
   const [toast, setToast] = useState("");
   const [hintOn, setHintOn] = useState(false);
+  const [hintsEnabled, setHintsEnabled] = useState(() => localStorage.getItem("lorcana.hints") === "1"); // off by default: cleaner board
+  const setHints = (on: boolean): void => { localStorage.setItem("lorcana.hints", on ? "1" : "0"); setHintsEnabled(on); setHintOn(false); };
   const [modal, setModal] = useState<Modal>(null);
   const [sheetPos, setSheetPos] = useState<{ x: number; y: number; below: boolean } | null>(null);
 
@@ -150,7 +152,7 @@ export function Board({ game, viewer, onMenu }: { game: Game; viewer: 0 | 1; onM
         <span className="phase">Turn {s.turn} · <b>{turnOf}</b>{myTurn && s.phase === "main" ? ` · ${readyInk} of ${me.inkwell.length} ink ready` : ""}</span>
         <span className="prompt" style={{ visibility: prompt ? "visible" : "hidden" }}>{prompt || "\u00a0"}</span>
         <span className="btns">
-          <button className={`btn hintbtn ${hintOn ? "on" : ""}`} onClick={() => setHintOn(!hintOn)}>💡 Hint</button>
+          {hintsEnabled && <button className={`btn hintbtn ${hintOn ? "on" : ""}`} onClick={() => setHintOn(!hintOn)}>💡 Hint</button>}
           <button className="btn ghost" disabled={!game.canUndo || !myTurn} onClick={() => game.undo()}>Undo</button>
           <button className={`btn ${hintTop?.type === "PASS_TURN" ? "hinted" : ""}`} disabled={!myTurn || !!pend || s.phase !== "main"}
             onClick={() => (canPassFree ? game.act({ type: "PASS_TURN" }) : setModal({ kind: "pass" }))}>Pass turn</button>
@@ -197,6 +199,16 @@ export function Board({ game, viewer, onMenu }: { game: Game; viewer: 0 | 1; onM
           onYes={() => { setModal(null); game.act({ type: "PASS_TURN" }); }} onNo={() => setModal(null)} />
       )}
       {modal?.kind === "menu" && (
+        <Modal onClose={() => setModal(null)}>
+          <h3>Menu</h3>
+          <div className="row col">
+            <button className="opt alt" onClick={() => setHints(!hintsEnabled)}>Bot Hint button: {hintsEnabled ? "On" : "Off"}</button>
+            <button className="opt alt" onClick={() => setModal({ kind: "leave" })}>Leave game</button>
+            <button className="opt" onClick={() => setModal(null)}>Back to game</button>
+          </div>
+        </Modal>
+      )}
+      {modal?.kind === "leave" && (
         <ConfirmModal title="Leave this game?" text="The current game will be lost." yes="Back to menu" no="Keep playing"
           onYes={() => { setModal(null); onMenu(); }} onNo={() => setModal(null)} />
       )}

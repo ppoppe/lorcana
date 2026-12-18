@@ -3,8 +3,7 @@
   "include": [
     "packages/engine/src",
     "packages/engine/test",
-    "packages/web/src",
-    "scripts"
+    "packages/web/src"
   ],
   "compilerOptions": {
     "jsx": "react-jsx"

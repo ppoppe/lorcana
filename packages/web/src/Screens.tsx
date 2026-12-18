@@ -3,6 +3,8 @@ import { other } from "../../engine/src/index";
 import { bots, decks } from "./data";
 import { CardView } from "./CardView";
 import type { Game, Setup } from "./game";
+import { InspectModal } from "./Overlays";
+import type { Inspected } from "./Overlays";
 
 const Seg = <T extends string | number>({ value, options, onChange }: { value: T; options: { id: T; label: string }[]; onChange: (v: T) => void }) => (
   <div className="seg">{options.map((o) => <button key={String(o.id)} className={o.id === value ? "on" : ""} onClick={() => onChange(o.id)}>{o.label}</button>)}</div>
@@ -52,12 +54,14 @@ export function Curtain({ game }: { game: Game; }) {
 export function Mulligan({ game, viewer, onDone }: { game: Game; viewer: 0 | 1; onDone: () => void }) {
   const hand = game.state.players[viewer].hand;
   const [out, setOut] = useState<number[]>([]);
+  const [inspect, setInspect] = useState<Inspected | null>(null);
   const toggle = (uid: number): void => setOut(out.includes(uid) ? out.filter((u) => u !== uid) : [...out, uid]);
   return (
     <>
+      {inspect && <InspectModal item={inspect} state={game.state} onClose={() => setInspect(null)} />}
       <h1>Opening hand</h1>
-      <p>Tap any cards you want to replace, then confirm. You only get one mulligan.</p>
-      <div className="mullrow">{hand.map((c) => <CardView key={c.uid} defId={c.defId} inst={c} state={game.state} size={14} cls={out.includes(c.uid) ? "out" : ""} onTap={() => toggle(c.uid)} />)}</div>
+      <p>Tap cards to replace them, or press and hold a card to zoom in. You only get one mulligan.</p>
+      <div className="mullrow">{hand.map((c) => <CardView key={c.uid} defId={c.defId} inst={c} state={game.state} size={14} cls={out.includes(c.uid) ? "out" : ""} onTap={() => toggle(c.uid)} onInspect={() => setInspect({ defId: c.defId, inst: c })} />)}</div>
       <button className="bigbtn" onClick={() => { game.act({ type: "MULLIGAN", uids: out }); onDone(); }}>{out.length ? `Replace ${out.length} and keep the rest` : `Keep all ${hand.length}`}</button>
     </>
   );

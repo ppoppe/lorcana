@@ -3,6 +3,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { abilitiesOf, getCard, keywordsOf, lore, strength, willpower } from "../../engine/src/index";
 import type { CardInstance, GameState, Keyword } from "../../engine/src/index";
 
+export const cardImageUrl = (id: string): string => `${import.meta.env.BASE_URL}cards/${id}.webp`;
 const TYPE_EMOJI: Record<string, string> = { Character: "🎭", Action: "⚡", Song: "🎵", Item: "🔧", Location: "🏰" };
 export const kwText = (k: Keyword): string => {
   switch (k.kind) {
@@ -58,8 +59,11 @@ export function CardView({ defId, inst, state, cls = "", faceDown, size, onTap, 
     <div className={classes} style={{ ...style, ["--c" as string]: `var(--${def.ink})` }} data-uid={inst?.uid} {...press}>
       <div className="cost">{def.cost}</div>
       <div className="art">
-        {TYPE_EMOJI[def.type]}
-        {img && <img src={`${import.meta.env.BASE_URL}cards/${def.id}.webp`} alt="" draggable={false} onError={() => setImg(false)} />}
+        <span className="emo">{TYPE_EMOJI[def.type]}</span>
+        {img && <>
+          <div className="artimg" style={{ backgroundImage: `url(${cardImageUrl(def.id)})` }} />
+          <img src={cardImageUrl(def.id)} alt="" style={{ display: "none" }} onError={() => setImg(false)} />
+        </>}
       </div>
       <div className="nm">{def.name}</div>
       <div className="kw">{sub || "\u00a0"}</div>

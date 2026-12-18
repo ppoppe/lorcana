@@ -20,6 +20,11 @@ try {
   check("mulligan screen shows 7 cards", (await page.locator(".mullrow .card").count()) === 7);
   await page.locator(".mullrow .card").first().tap();
   check("tap marks a card for replacement", (await page.locator(".mullrow .card.out").count()) === 1);
+  await page.locator(".mullrow .card").nth(1).dispatchEvent("pointerdown");
+  await page.waitForTimeout(600);
+  await page.locator(".mullrow .card").nth(1).dispatchEvent("pointerup");
+  check("long-press zooms a mulligan card", await page.locator(".inspect").isVisible());
+  await page.locator(".scrim").click({ position: { x: 8, y: 8 } });
   await page.getByText(/Replace 1/).click();
   await page.locator(".hand .card").first().waitFor();
   // wait until it is our turn (bot may go first)
@@ -34,8 +39,13 @@ try {
   await page.waitForTimeout(600);
   await page.locator(".hand .card").first().dispatchEvent("pointerup");
   check("long-press opens inspect", await page.locator(".inspect").isVisible());
+  check("inspect shows the card image", await page.locator(".inspect img.fullcard").isVisible());
   await page.locator(".scrim").click({ position: { x: 8, y: 8 } });
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/board.png` });
+  check("hint button is hidden by default", (await page.getByRole("button", { name: "💡 Hint" }).count()) === 0);
+  await page.getByRole("button", { name: "☰" }).click();
+  await page.getByText(/Bot Hint button/).click();
+  await page.getByText("Back to game").click();
   await page.getByRole("button", { name: "💡 Hint" }).click();
   check("hint lists ranked moves", (await page.locator(".hrow").count()) > 0);
   await page.getByRole("button", { name: "Pass turn" }).click();

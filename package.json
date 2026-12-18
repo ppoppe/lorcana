@@ -6,13 +6,15 @@
     "packages/*"
   ],
   "scripts": {
-    "typecheck": "tsc --noEmit && tsc --noEmit -p packages/sim",
-    "test": "vitest run --reporter=dot"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p packages/sim && tsc --noEmit -p scripts",
+    "test": "vitest run --reporter=dot",
+    "cards:images": "vite-node scripts/fetch-card-images.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
     "esbuild": "^0.28.2",
     "playwright": "^1.66.1",
+    "sharp": "^0.35.6",
     "typescript": "^5.6.0",
     "vitest": "^2.1.0"
   }

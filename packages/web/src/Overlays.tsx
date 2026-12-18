@@ -1,8 +1,9 @@
+import { useState } from "react";
 import type { ReactNode } from "react";
 import { findCard, getCard } from "../../engine/src/index";
 import type { CardInstance, GameState, PendingChoice } from "../../engine/src/index";
 import { bots } from "./data";
-import { CardView, rulesText } from "./CardView";
+import { CardView, cardImageUrl, rulesText } from "./CardView";
 import type { Game } from "./game";
 import { cardName } from "./game";
 
@@ -27,10 +28,12 @@ export function ConfirmModal({ title, text, yes, no, onYes, onNo }: { title: str
 
 export function InspectModal({ item, state, onClose }: { item: Inspected; state: GameState; onClose: () => void }) {
   const info = rulesText(item.defId, state, item.inst);
+  const [img, setImg] = useState(true);
   return (
     <Modal onClose={onClose}>
       <div className="inspect">
-        <CardView defId={item.defId} inst={item.inst} state={state} size={32} />
+        {img ? <img className="fullcard" src={cardImageUrl(item.defId)} alt={info.title} draggable={false} onError={() => setImg(false)} />
+          : <CardView defId={item.defId} inst={item.inst} state={state} size={32} />}
         <div className="rules"><b>{info.title}</b>{info.lines.map((l, i) => <div key={i}>{l}</div>)}<div className="faint">Tap anywhere to close</div></div>
       </div>
     </Modal>
