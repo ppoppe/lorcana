@@ -77,7 +77,7 @@ export const expansion6Cards = [
       { effectId: "returnFromDiscard", target: "trigger" }, { effectId: "discardRandom", params: { who: "targetOwner" }, ifPrevious: true, target: "previous" })], [shift(5), { kind: "Evasive" }]),
   ch("Kuzco - Panicked Llama", "Amethyst", "Emerald", 4, false, ["Storyborn", "King"], [2, 2, 2],
     [ability("WE CAN FIGURE THIS OUT", { kind: "StartOfTurn" },
-      { effectId: "drawAll", params: { n: 1 }, optional: true },
+      { effectId: "drawAll", params: { n: 1 }, optional: true, choice: ["Each player draws a card", "Each player chooses and discards a card"] },
       { effectId: "discard", unlessPrevious: true, target: { side: "own", zone: "hand" } },
       { effectId: "discard", ifPrevious: true, target: { side: "opposing", zone: "hand", chooser: "owner" } })], [{ kind: "Evasive" }]),
   ch("Donald Duck - Flustered Sorcerer", "Amethyst", undefined, 7, false, ["Dreamborn", "Ally", "Sorcerer"], [5, 6, 3],

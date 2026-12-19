@@ -30,7 +30,7 @@ const shiftedFloodborn: CardFilter = { side: "own", types: ["Character"], classi
 const sourceShifted: Condition = { kind: "sourceShifted" };
 const cantReadyNext: EffectStep = addMod(flag("cantReady"), "theirNextTurn", { side: "opposing" });
 /** "Choose one: banish her, or return another chosen character of yours to your hand." */
-const mim = (name: string): EffectStep[] => [bounceOwn, { effectId: "banish", target: "self", unlessPrevious: true }];
+const mim = (name: string): EffectStep[] => [{ ...bounceOwn, choice: ["Return another character of yours to your hand", "Banish her"] }, { effectId: "banish", target: "self", unlessPrevious: true }];
 
 /** Batch 5: cards unlocked by scaling counts, once-per-turn, can't-ready, readied/chosen events, Vanish, pay-to-draw, inkwell moves and reveal-and-play. */
 export const expansion5Cards = [
@@ -49,7 +49,7 @@ export const expansion5Cards = [
   ch("Madam Mim - Fox", "Amethyst", undefined, 3, true, ["Storyborn", "Villain", "Sorcerer"], [4, 3, 1], [ability("CHASING THE RABBIT", onPlay(), ...mim("Fox"))], [{ kind: "Rush" }]),
   ch("Madam Mim - Snake", "Amethyst", undefined, 2, true, ["Storyborn", "Villain", "Sorcerer"], [3, 3, 1], [ability("JUST YOU WAIT", onPlay(), ...mim("Snake"))]),
   ch("Madam Mim - Purple Dragon", "Amethyst", undefined, 7, true, ["Storyborn", "Villain", "Sorcerer", "Dragon"], [5, 7, 4],
-    [ability("I WIN, I WIN!", onPlay(), bounceOwn, { ...bounceOwn, unlessPrevious: false, ifPrevious: true }, { effectId: "banish", target: "self", unlessPrevious: true })], [{ kind: "Evasive" }]),
+    [ability("I WIN, I WIN!", onPlay(), { ...bounceOwn, choice: ["Return 2 other characters of yours to your hand", "Banish her"] }, { ...bounceOwn, unlessPrevious: false, ifPrevious: true }, { effectId: "banish", target: "self", unlessPrevious: true })], [{ kind: "Evasive" }]),
   ch("Madam Mim - Rival of Merlin", "Amethyst", undefined, 5, true, ["Floodborn", "Villain", "Sorcerer"], [2, 5, 2],
     [activated("GRUESOME AND GRIM", 0, true, { effectId: "playFree", params: { rush: true, banishAtEnd: true }, target: { side: "own", zone: "hand", types: ["Character"], maxCost: 4 } })], [shift(3)]),
   song({ fullName: "Gruesome and Grim", ink: "Amethyst", cost: 3, inkable: false, abilities: [ability("Gruesome and Grim", onPlay(),

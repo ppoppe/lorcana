@@ -25,7 +25,7 @@ export const expansion8Cards: CardDefinition[] = [
   // Opponent discards one action, or else two cards (steps 2-3 run only when the action discard did not happen).
   ch("Lucifer - Cunning Cat", "Emerald", undefined, 5, false, ["Storyborn", "Ally"], [2, 2, 2],
     [ability("MOUSE CATCHER", onPlay(),
-      { effectId: "discard", optional: true, target: { ...oppHand, types: ["Action", "Song"] } },
+      { effectId: "discard", optional: true, choice: ["Discard 1 action card", "Discard 2 cards"], target: { ...oppHand, types: ["Action", "Song"] } },
       { effectId: "discard", unlessPrevious: true, target: oppHand },
       { effectId: "discard", ifPrevious: true, target: oppHand })]),
   ch("Donald Duck - Perfect Gentleman", "Emerald", undefined, 4, true, ["Floodborn", "Ally"], [2, 5, 2],
