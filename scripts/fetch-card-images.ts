@@ -24,7 +24,9 @@ async function worker(): Promise<void> {
     if (!url) { missing.push(id); continue; }
     const img = await fetch(url);
     if (!img.ok) { missing.push(`${id} (HTTP ${img.status})`); continue; }
-    writeFileSync(file, await sharp(Buffer.from(await img.arrayBuffer())).resize({ width: 420 }).webp({ quality: 80 }).toBuffer());
+    const resized = sharp(Buffer.from(await img.arrayBuffer())).resize({ width: 420 });
+    writeFileSync(file, await resized.clone().webp({ quality: 80 }).toBuffer());
+    writeFileSync(new URL(`${id}.jpg`, OUT), await resized.clone().jpeg({ quality: 75 }).toBuffer()); // old iPads (Safari < 14) cannot show WebP
     done++;
   }
 }

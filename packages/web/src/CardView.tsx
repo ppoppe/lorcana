@@ -4,7 +4,9 @@ import { abilitiesOf, getCard, keywordsOf, lore, strength, willpower } from "../
 import type { CardInstance, GameState, Keyword } from "../../engine/src/index";
 import { cardText } from "./data";
 
-export const cardImageUrl = (id: string): string => `${import.meta.env.BASE_URL}cards/${id}.webp`;
+/** Safari before 14 (old iPads) cannot decode WebP: a canvas only exports WebP when the browser supports it. Those get the .jpg copies. */
+const WEBP = ((): boolean => { try { return document.createElement("canvas").toDataURL("image/webp").startsWith("data:image/webp"); } catch { return false; } })();
+export const cardImageUrl = (id: string): string => `${import.meta.env.BASE_URL}cards/${id}.${WEBP ? "webp" : "jpg"}`;
 const TYPE_EMOJI: Record<string, string> = { Character: "🎭", Action: "⚡", Song: "🎵", Item: "🔧", Location: "🏰" };
 export const kwText = (k: Keyword): string => {
   switch (k.kind) {
