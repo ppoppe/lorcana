@@ -1,3 +1,4 @@
+import { TABLES } from "./tables";
 import { DecisionLogger, actingPlayer, chooseAction, createGame, findCard, getCard, legalActions, reduce } from "../../engine/src/index";
 import type { Action, GameState, ScoredAction, Strategy } from "../../engine/src/index";
 import { hintBotId, makeBot } from "./data";
@@ -58,6 +59,8 @@ export interface GameView {
   readonly over: boolean;
   readonly hintBot: { name: string };
   readonly logger: { toJsonl(): string };
+  readonly oppMat?: string; // the other player's table mat (a tables.ts id), shown under their half
+  setMyMat?(id: string): void; // tell the other side which mat we picked
   readonly lastError?: string; // online guest: why the host refused the last move
   subscribe(fn: () => void): () => void;
   getVersion(): number;
@@ -93,12 +96,18 @@ export class Game implements GameView {
     this.botSeat = setup.mode === "bot" ? 1 : null;
     this.bot = setup.mode === "bot" ? makeBot(setup.bot, setup.seed) : null;
     this.hintBot = makeBot(hintBotId(setup.bot), setup.seed);
+    if (setup.mode === "bot") { const mats = TABLES.filter((t) => t.mat); this.oppMat = mats[setup.seed % mats.length]?.id; } // the bot gets a mat of its own
     this.logger = new DecisionLogger({
       seed: setup.seed, first, decks: [d0.cards, d1.cards],
       players: ["human", setup.mode === "bot" ? `bot:${this.bot?.name ?? "?"}` : "human"],
     });
   }
 
+  /** Host / local game: the opponent's mat (set by the guest over the wire, or random for a bot) and our own, which the guest is shown. */
+  oppMat: string | undefined = undefined;
+  myMat: string | undefined = undefined;
+  setMyMat = (id: string): void => { if (this.myMat !== id) { this.myMat = id; this.touch(); } };
+  setOppMat(id: string): void { if (this.oppMat !== id) { this.oppMat = id; this.touch(); } }
   subscribe = (fn: () => void): (() => void) => { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; };
   getVersion = (): number => this.version;
   private touch(): void { this.version++; for (const l of this.listeners) l(); }

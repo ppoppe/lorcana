@@ -39,6 +39,7 @@ export function Board({ game, viewer, onMenu }: { game: GameView; viewer: 0 | 1;
   const [toast, setToast] = useState("");
   const [hintOn, setHintOn] = useState(false);
   const [table, setTable] = useState(loadTable);
+  useEffect(() => { game.setMyMat?.(table); }, [game, table]); // the other player's screen shows our mat
   const [hintsEnabled, setHintsEnabled] = useState(() => localStorage.getItem("lorcana.hints") === "1"); // off by default: cleaner board
   const setHints = (on: boolean): void => { localStorage.setItem("lorcana.hints", on ? "1" : "0"); setHintsEnabled(on); setHintOn(false); };
   const [modal, setModal] = useState<Modal>(null);
@@ -180,6 +181,7 @@ export function Board({ game, viewer, onMenu }: { game: GameView; viewer: 0 | 1;
 
   return (
     <div className="stage" ref={stage} style={{ width: STAGE_W, height: STAGE_H, ["--table-bg" as string]: tableCss(table) }}>
+      {game.oppMat && game.oppMat !== "night" && <div className="matart opp" style={{ background: matUrl(game.oppMat) ? `url(${matUrl(game.oppMat)}) center/cover` : tableCss(game.oppMat) }} />}
       {matUrl(table) && <div className="matart" style={{ backgroundImage: `url(${matUrl(table)})` }} />}
       <div className="opphand"><span>{oppBot ? "Bot" : online ? "Opponent" : `Player ${opp + 1}`} hand · {them.hand.length}</span>{them.hand.slice(0, 12).map((c) => <i key={c.uid} />)}</div>
 

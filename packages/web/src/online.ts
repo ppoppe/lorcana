@@ -12,7 +12,8 @@ export type Msg =
   | { t: "act"; action: Action }
   | { t: "undo" }
   | { t: "cancel" }
-  | { t: "state"; state: GameState; feed: string[]; undo: boolean; cancel: boolean }
+  | { t: "state"; state: GameState; feed: string[]; undo: boolean; cancel: boolean; mat?: string } // mat: the host's table mat
+  | { t: "mat"; id: string } // guest -> host: the guest's table mat
   | { t: "error"; msg: string };
 
 export interface Transport {
@@ -52,7 +53,7 @@ export class HostLink {
   setGame(game: Game): void { this.off(); this.game = game; this.off = game.subscribe(() => this.push()); this.push(); }
   push(): void {
     const g = this.game, seat = this.seat;
-    this.tx.send({ t: "state", state: redactFor(g.state, seat), feed: g.feed.slice(-30), undo: g.canUndoBy(seat), cancel: g.canCancelBy(seat) });
+    this.tx.send({ t: "state", state: redactFor(g.state, seat), feed: g.feed.slice(-30), undo: g.canUndoBy(seat), cancel: g.canCancelBy(seat), ...(g.myMat ? { mat: g.myMat } : {}) });
   }
   private onMsg(m: Msg): void {
     const g = this.game, seat = this.seat;
@@ -60,7 +61,8 @@ export class HostLink {
       if (m.t === "act") {
         if (g.over || g.acting !== seat) throw new Error("not your turn");
         g.act(m.action);
-      } else if (m.t === "undo") { if (g.canUndoBy(seat)) g.undo(); }
+      } else if (m.t === "mat") g.setOppMat(m.id);
+      else if (m.t === "undo") { if (g.canUndoBy(seat)) g.undo(); }
       else if (m.t === "cancel") { if (g.canCancelBy(seat)) g.cancel(); }
     } catch (e) {
       this.tx.send({ t: "error", msg: (e as Error).message });
@@ -79,6 +81,9 @@ export class RemoteGame implements GameView {
   readonly hintBot = { name: "" };
   readonly logger = { toJsonl: () => "" };
   lastError = "";
+  oppMat: string | undefined = undefined;
+  private myMat: string | undefined = undefined;
+  setMyMat = (id: string): void => { this.myMat = id; this.tx.send({ t: "mat", id }); };
   private version = 0;
   private listeners = new Set<() => void>();
   private undoOk = false;
@@ -88,7 +93,7 @@ export class RemoteGame implements GameView {
   constructor(readonly setup: Setup, readonly seat: 0 | 1, private tx: Transport) {
     this.state = undefined as unknown as GameState; // until the first state arrives (`ready`)
     tx.onMessage((m) => {
-      if (m.t === "state") { this.state = m.state; this.feed = m.feed; this.undoOk = m.undo; this.cancelOk = m.cancel; this.ready = true; this.touch(); }
+      if (m.t === "state") { this.state = m.state; this.feed = m.feed; this.undoOk = m.undo; this.cancelOk = m.cancel; this.ready = true; this.oppMat = m.mat; this.touch(); }
       else if (m.t === "error") { this.lastError = m.msg; this.touch(); }
     });
   }

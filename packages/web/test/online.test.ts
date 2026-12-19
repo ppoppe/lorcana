@@ -87,4 +87,14 @@ describe("two-device play", () => {
       expect(r.turnLog.filter((e) => e.kind === "inked").every((e) => e.defId === "")).toBe(true);
     }
   });
+
+  it("shows each player the other's table mat", async () => {
+    const g = mk(1);
+    const { remote } = await connect(g);
+    remote.setMyMat("loki");
+    g.setMyMat("cap");
+    await new Promise((r) => setTimeout(r, 0));
+    expect(g.oppMat).toBe("loki");
+    expect(remote.oppMat).toBe("cap");
+  });
 });
