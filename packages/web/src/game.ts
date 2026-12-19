@@ -110,7 +110,14 @@ export class Game implements GameView {
   setOppMat(id: string): void { if (this.oppMat !== id) { this.oppMat = id; this.touch(); } }
   subscribe = (fn: () => void): (() => void) => { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; };
   getVersion = (): number => this.version;
-  private touch(): void { this.version++; for (const l of this.listeners) l(); }
+  private touch(): void { this.version++; this.reportDebug(); for (const l of this.listeners) l(); }
+
+  /** Dev server only: send the full state to the Vite debug endpoint (saved to .debug/latest.json). Silent when absent or in production builds. */
+  private reportDebug(): void {
+    if (!import.meta.env.DEV) return;
+    const body = JSON.stringify({ seed: this.setup.seed, at: new Date().toISOString(), setup: this.setup, acting: this.acting, state: this.state, feed: this.feed, log: this.logger.toJsonl() });
+    fetch("/__debug/state", { method: "POST", body, keepalive: false }).catch(() => undefined);
+  }
 
   get acting(): 0 | 1 { return actingPlayer(this.state); }
   get over(): boolean { return this.state.phase === "gameOver"; }
