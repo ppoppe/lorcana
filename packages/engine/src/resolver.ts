@@ -158,14 +158,14 @@ function runStep(state: GameState, f: EffectFrame): void {
   if (fixed) {
     if (fixed.length === 0) return skip();
     if (step.optional && f.stage === "start") {
-      state.pending = { kind: "confirm", player: asker, sourceUid: f.sourceUid, name: f.name };
+      state.pending = { kind: "confirm", player: asker, sourceUid: f.sourceUid, name: f.name, ...(step.choice ? { choice: step.choice } : {}) };
       return;
     }
     return run(fixed);
   }
   if (filter && options.length === 0) return skip(); // nothing to choose: the step does nothing
   if (step.optional && f.stage === "start") {
-    state.pending = { kind: "confirm", player: asker, sourceUid: f.sourceUid, name: f.name };
+    state.pending = { kind: "confirm", player: asker, sourceUid: f.sourceUid, name: f.name, ...(step.choice ? { choice: step.choice } : {}) };
     return;
   }
   if (filter && f.stage !== "targeted") {

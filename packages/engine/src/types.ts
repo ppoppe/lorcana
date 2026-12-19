@@ -197,6 +197,7 @@ interface StepBase {
   pay?: number; // "you may pay N ink to ...": asked only if the ink is available
   unlessPrevious?: boolean; // the opposite: only when the previous step did not run ("choose one")
   ifPrevious?: boolean; // "if you do": only runs when the previous step actually ran (not skipped or declined)
+  choice?: [string, string]; // with `optional`: "choose one" of this step or the next; the prompt offers these two labels instead of yes/no
   optional?: boolean; // "you may": the player is asked to confirm first
   condition?: Condition; // if false when the step resolves, the step does nothing
 }
@@ -296,7 +297,7 @@ export type PendingChoice =
   | { kind: "nameCard"; player: 0 | 1; sourceUid: number; options: number[] } // one card per distinct name in your deck; the chosen card's name is "named"
   | { kind: "reveal"; player: 0 | 1; sourceUid: number; target: 0 | 1 } // the player looks at `target`'s hand, then continues // top n of deck; take one option or none
   | { kind: "target"; player: 0 | 1; sourceUid: number; options: number[] }
-  | { kind: "confirm"; player: 0 | 1; sourceUid: number; name: string } // "you may"
+  | { kind: "confirm"; player: 0 | 1; sourceUid: number; name: string; choice?: [string, string] } // "you may"
   | { kind: "order"; player: 0 | 1; options: number[] }; // bag entry ids; the player picks which resolves next
 
 export type Phase = "mulligan" | "main" | "gameOver";

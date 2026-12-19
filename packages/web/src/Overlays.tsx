@@ -100,8 +100,8 @@ export function PendingModal({ game, pend }: { game: GameView; pend: PendingChoi
         <Modal>
           <div className="withcard">
             <SourceCard state={s} uid={pend.sourceUid} />
-            <div><h3>{src(pend.sourceUid)}</h3><p>{pend.name}: do you want to use it? (Read the card to see what it does.)</p>
-              <div className="row"><button className="opt" onClick={() => game.act({ type: "CONFIRM", accept: true })}>Yes</button><button className="opt alt" onClick={() => game.act({ type: "CONFIRM", accept: false })}>No thanks</button></div>{cancel && <div className="row">{cancel}</div>}</div>
+            <div><h3>{src(pend.sourceUid)}</h3><p>{pend.name}: {pend.choice ? "choose one:" : "do you want to use it? (Read the card to see what it does.)"}</p>
+              <div className="row"><button className="opt" onClick={() => game.act({ type: "CONFIRM", accept: true })}>{pend.choice?.[0] ?? "Yes"}</button><button className={pend.choice ? "opt" : "opt alt"} onClick={() => game.act({ type: "CONFIRM", accept: false })}>{pend.choice?.[1] ?? "No thanks"}</button></div>{cancel && <div className="row">{cancel}</div>}</div>
           </div>
         </Modal>
       );

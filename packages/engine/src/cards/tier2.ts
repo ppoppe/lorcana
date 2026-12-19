@@ -80,8 +80,8 @@ export const tier2Cards = [
       { effectId: "banish", target: { side: "any" }, condition: { kind: "milled", types: ["Location"] } })] }),
   character({ fullName: "Mrs. Incredible - Super Stretchy", ink: "Amethyst", cost: 5, inkable: true, classifications: ["Storyborn", "Hero", "Super"], stats: [5, 6, 1],
     abilities: [ability("FLEXIBLE THINKING", { kind: "StartOfTurn" }, // choose one: Evasive, or +1 lore
-      { ...addMod({ kind: "keyword", keyword: { kind: "Evasive" } }, "nextTurn", "self"), optional: true },
-      { ...addMod({ kind: "stat", stat: "lore", amount: 1 }, "endOfTurn", "self"), optional: true, unlessPrevious: true })] }),
+      { ...addMod({ kind: "keyword", keyword: { kind: "Evasive" } }, "nextTurn", "self"), optional: true, choice: ["This character gets Evasive next turn", "This character gets +1 lore next turn"] },
+      { ...addMod({ kind: "stat", stat: "lore", amount: 1 }, "endOfTurn", "self"), unlessPrevious: true })] }),
   character({ fullName: "Negaduck - Public Enemy Number One", ink: "Ruby", cost: 5, inkable: true, classifications: ["Floodborn", "Super", "Villain"], stats: [6, 5, 1],
     keywords: [{ kind: "Shift", cost: 3 }],
     abilities: [ability("STICKY FINGERS", onChallenge(), { effectId: "loseLore", params: { n: 1 } }, { effectId: "gainLore", params: { n: 1 } })] }),
