@@ -6,6 +6,7 @@ const MATS = `${import.meta.env.BASE_URL}tables/`;
 export const TABLES: TableTheme[] = [
   { id: "night", label: "Midnight", css: "radial-gradient(ellipse at 50% 50%,#26364f,#121a26)" },
   { id: "loki", label: "Loki", css: "radial-gradient(ellipse at 50% 50%,#1b3a30,#08140f)", mat: "loki.webp" },
+  { id: "panther", label: "Black Panther", css: "radial-gradient(ellipse at 50% 50%,#1c1530,#05040a)", mat: "black-panther.webp" },
   { id: "cap", label: "Captain America", css: "radial-gradient(ellipse at 50% 50%,#1d2c40,#080d15)", mat: "cap-shield.webp" },
   { id: "felt", label: "Green felt", css: "repeating-linear-gradient(45deg,#ffffff06 0 2px,#0000 2px 4px),radial-gradient(ellipse at 50% 50%,#2c7a4b,#0f3a22)" },
   { id: "wood", label: "Wood", css: "repeating-linear-gradient(90deg,#0000 0 38px,#0003 38px 40px),repeating-linear-gradient(0deg,#ffffff08 0 3px,#0000 3px 9px),linear-gradient(135deg,#7a5230,#4a2f19)" },
