@@ -21,4 +21,6 @@ const KEY = "lorcana.table";
 export const loadTable = (): string => { try { const id = localStorage.getItem(KEY); return TABLES.some((t) => t.id === id) ? (id as string) : "night"; } catch { return "night"; } };
 export const saveTable = (id: string): void => { try { localStorage.setItem(KEY, id); } catch { /* private mode: just don't remember */ } };
 export const tableCss = (id: string): string => (TABLES.find((t) => t.id === id) ?? (TABLES[0] as TableTheme)).css;
-export const matUrl = (id: string): string | undefined => { const m = TABLES.find((t) => t.id === id)?.mat; return m ? MATS + m : undefined; };
+/** Safari before 14 (old iPads) cannot decode WebP: a canvas only exports WebP when the browser supports it. Those get the .jpg copies. */
+export const WEBP = ((): boolean => { try { return document.createElement("canvas").toDataURL("image/webp").startsWith("data:image/webp"); } catch { return false; } })();
+export const matUrl = (id: string): string | undefined => { const m = TABLES.find((t) => t.id === id)?.mat; return m ? MATS + (WEBP ? m : m.replace(/\.webp$/, ".jpg")) : undefined; };
