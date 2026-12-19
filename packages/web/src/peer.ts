@@ -34,6 +34,11 @@ export function hostRoom(h: { onCode(code: string): void; onGuest(tx: Transport)
     const p = new Peer(PREFIX + code);
     peer = p;
     p.on("open", () => h.onCode(code));
+    // Sleeping iPads drop the link to the matchmaking server; until it is restored nobody can find the room (rejoin fails with "no room").
+    const revive = (): void => { if (!closed && !p.destroyed && p.disconnected) p.reconnect(); };
+    p.on("disconnected", revive);
+    document.addEventListener("visibilitychange", revive);
+    p.on("close", () => document.removeEventListener("visibilitychange", revive));
     p.on("connection", (conn) => conn.on("open", () => h.onGuest(wrap(conn))));
     p.on("error", (e) => {
       if (closed) return;
@@ -49,12 +54,15 @@ export function hostRoom(h: { onCode(code: string): void; onGuest(tx: Transport)
 export function joinRoom(code: string, h: { onOpen(tx: Transport): void; onError(msg: string): void }): RoomHandle {
   let closed = false;
   const peer = new Peer();
-  peer.on("open", () => {
+  let tries = 0;
+  const dial = (): void => {
     const conn = peer.connect(PREFIX + code, { reliable: true, serialization: "json" });
     conn.on("open", () => { if (!closed) h.onOpen(wrap(conn)); });
-  });
+  };
+  peer.on("open", dial);
   peer.on("error", (e) => {
     if (closed) return;
+    if (e.type === "peer-unavailable" && ++tries < 5) { setTimeout(() => { if (!closed) dial(); }, 2000); return; } // the host may still be reconnecting to the server
     h.onError(e.type === "peer-unavailable" ? `No room with code ${code}. Check the code, and that the host is still waiting.` : e.type === "network" || e.type === "server-error" || e.type === "socket-error" ? "Can't reach the matchmaking server. Check the internet connection." : `Connection problem (${e.type}).`);
   });
   return { close: () => { closed = true; peer.destroy(); } };
