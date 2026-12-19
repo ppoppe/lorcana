@@ -17,8 +17,19 @@ if (typeof window !== "undefined" && !("PointerEvent" in window)) {
     }
   };
   const opt = { capture: true, passive: true };
-  document.addEventListener("touchstart", run("pointerdown", true), opt);
-  document.addEventListener("touchmove", run("pointermove", true), opt);
+  const onCard = new Set<number>(); // touches that began on a card: Safari 12 ignores `touch-action: none`, so stop the page scrolling under a drag ourselves
+  const down = run("pointerdown", true), move = run("pointermove", true);
+  document.addEventListener("touchstart", (e) => {
+    down(e);
+    for (const t of Array.from(e.changedTouches)) if ((e.target as Element | null)?.closest?.(".card")) onCard.add(t.identifier);
+  }, opt);
+  document.addEventListener("touchmove", (e) => {
+    move(e);
+    if (e.cancelable && Array.from(e.changedTouches).some((t) => onCard.has(t.identifier))) e.preventDefault();
+  }, { capture: true, passive: false });
+  const forget = (e: TouchEvent): void => { for (const t of Array.from(e.changedTouches)) onCard.delete(t.identifier); };
+  document.addEventListener("touchend", forget, opt);
+  document.addEventListener("touchcancel", forget, opt);
   document.addEventListener("touchend", run("pointerup", false), opt);
   document.addEventListener("touchcancel", run("pointercancel", false), opt);
 }
