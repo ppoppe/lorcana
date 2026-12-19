@@ -1,4 +1,4 @@
-import type { AbilityDef, AbilityTrigger, CardDefinition, CardFilter, Condition, Duration, EventFilter, EffectStep, InkColor, Keyword, Mod, TargetSpec } from "../types";
+import type { AbilityDef, AbilityTrigger, CardDefinition, CardFilter, Condition, Duration, EventFilter, EffectStep, FlagName, InkColor, Keyword, Mod, TargetFilter, TargetSpec } from "../types";
 
 export const slug = (s: string): string =>
   s.toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -66,3 +66,15 @@ export const action = (spec: NonCharacterSpec): CardDefinition => plain("Action"
 export const song = (spec: NonCharacterSpec): CardDefinition => plain("Song", spec);
 export const location = (spec: NonCharacterSpec & { moveCost: number; willpower: number; lore: number }): CardDefinition =>
   ({ ...plain("Location", spec), moveCost: spec.moveCost, willpower: spec.willpower, lore: spec.lore });
+
+// Small builders shared by every card set file.
+export const ability = (name: string, trigger: AbilityDef["trigger"], ...steps: EffectStep[]): AbilityDef => ({ name, trigger, steps });
+export const onEvent = (event: EventFilter): AbilityDef["trigger"] => ({ kind: "On", event });
+export const statics = (name: string, ...s: NonNullable<AbilityDef["statics"]>): AbilityDef => ({ name, trigger: { kind: "Static" }, steps: [], statics: s });
+export const activated = (name: string, inkCost: number, exert: boolean, ...steps: EffectStep[]): AbilityDef => ability(name, { kind: "Activated", exert, inkCost }, ...steps);
+export const shift = (cost: number): Keyword => ({ kind: "Shift", cost });
+export const str = (amount: number): Mod => ({ kind: "stat", stat: "strength", amount });
+export const wil = (amount: number): Mod => ({ kind: "stat", stat: "willpower", amount });
+export const kw = (keyword: Keyword): Mod => ({ kind: "keyword", keyword });
+export const all = (f: TargetFilter): TargetFilter => ({ ...f, all: true });
+export const flag = (f: FlagName): Mod => ({ kind: "flag", flag: f });

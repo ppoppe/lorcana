@@ -156,6 +156,11 @@ export const hasKeyword = (s: GameState, c: CardInstance, kind: Keyword["kind"])
 export const hasFlag = (s: GameState, c: CardInstance, flag: FlagName): boolean =>
   modsFor(s, c, true).some((m) => m.kind === "flag" && m.flag === flag);
 
+/** Does any card in play on these sides carry this rule flag? (Such rules sit on one card but affect a whole player.) */
+export function flagInPlay(state: GameState, sides: (0 | 1)[], flag: FlagName): boolean {
+  return sides.some((p) => state.players[p].play.some((c) => hasFlag(state, c, flag)));
+}
+
 export function addModifier(state: GameState, uid: number, sourceUid: number, mod: Mod, expires: Expiry): void {
   state.modifiers.push({ id: state.nextUid++, uid, sourceUid, mod, expires });
 }

@@ -3,7 +3,7 @@ import { nextFloat, shuffle } from "./rng";
 import { banishCard, dealDamage, draw, gainLore, moveCard, playCard } from "./game";
 import { other as otherPlayer } from "./util";
 import { getCard, registerEffect } from "./registry";
-import { addModifier, hasFlag, matchesCard, strength } from "./derived";
+import { addModifier, flagInPlay, hasFlag, matchesCard, strength } from "./derived";
 import { findCard, locate, other } from "./util";
 import type { Expiry } from "./types";
 
@@ -38,7 +38,7 @@ registerEffect("discard", (s, c) => {
   for (const uid of c.targets) {
     const f = findCard(s, uid);
     if (f?.zone !== "hand") continue;
-    if (s.players[f.p].play.some((x) => hasFlag(s, x, "noDiscard"))) continue; // Kronk - Laid Back
+    if (flagInPlay(s, [f.p], "noDiscard")) continue; // Kronk - Laid Back
     moveCard(s, uid, "discard");
     emit(s, { kind: "discarded", player: f.p, uid, defId: f.card.defId, cardType: getCard(f.card.defId).type }, f.card);
   }
@@ -210,7 +210,7 @@ registerEffect("discardRandom", (s, c) => {
   const p = c.params.who === "opponent" ? otherPlayer(c.player) : c.targets[0] === undefined ? undefined : findCard(s, c.targets[0])?.p;
   if (p === undefined) return;
   const hand = s.players[p].hand;
-  if (hand.length === 0 || s.players[p].play.some((x) => hasFlag(s, x, "noDiscard"))) return;
+  if (hand.length === 0 || flagInPlay(s, [p], "noDiscard")) return;
   const pick = hand[Math.floor(nextFloat(s) * hand.length)] as (typeof hand)[number];
   moveCard(s, pick.uid, "discard");
   emit(s, { kind: "discarded", player: p, uid: pick.uid, defId: pick.defId, cardType: getCard(pick.defId).type }, pick);

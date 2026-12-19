@@ -1,12 +1,7 @@
 import { registerCard } from "../registry";
 import type { AbilityDef, CardDefinition, CardFilter, Condition, EffectStep, EventFilter, InkColor, Keyword, Mod, TargetFilter } from "../types";
-import { action, addMod, character, item, onPlay, onQuest, song } from "./helpers";
+import { ability, action, activated, addMod, character, item, onEvent, onPlay, onQuest, shift, song, statics } from "./helpers";
 
-const ability = (name: string, trigger: AbilityDef["trigger"], ...steps: EffectStep[]): AbilityDef => ({ name, trigger, steps });
-const onEvent = (event: EventFilter): AbilityDef["trigger"] => ({ kind: "On", event });
-const statics = (name: string, ...s: NonNullable<AbilityDef["statics"]>): AbilityDef => ({ name, trigger: { kind: "Static" }, steps: [], statics: s });
-const activated = (name: string, inkCost: number, exert: boolean, ...steps: EffectStep[]): AbilityDef => ability(name, { kind: "Activated", exert, inkCost }, ...steps);
-const shift = (cost: number): Keyword => ({ kind: "Shift", cost });
 const ch = (fullName: string, ink: InkColor, ink2: InkColor | undefined, cost: number, inkable: boolean, classifications: string[], stats: [number, number, number],
   abilities: AbilityDef[], keywords: Keyword[] = []): CardDefinition =>
   character({ fullName, ink, ...(ink2 ? { ink2 } : {}), cost, inkable, classifications, stats, abilities, ...(keywords.length ? { keywords } : {}) });

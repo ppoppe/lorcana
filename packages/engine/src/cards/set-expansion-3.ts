@@ -1,17 +1,9 @@
 import { registerCard } from "../registry";
 import type { AbilityDef, CardFilter, CardType, Condition, EffectStep, EventFilter, Keyword, Mod, TargetFilter } from "../types";
-import { action, addMod, character, item, onBanished, onChallenge, onPlay, onQuest, song } from "./helpers";
+import { ability, action, activated, addMod, all, character, flag, item, kw, onBanished, onChallenge, onEvent, onPlay, onQuest, shift, song, statics, str } from "./helpers";
 
-const ability = (name: string, trigger: AbilityDef["trigger"], ...steps: EffectStep[]): AbilityDef => ({ name, trigger, steps });
-const onEvent = (event: EventFilter): AbilityDef["trigger"] => ({ kind: "On", event });
-const statics = (name: string, ...s: NonNullable<AbilityDef["statics"]>): AbilityDef => ({ name, trigger: { kind: "Static" }, steps: [], statics: s });
-const activated = (name: string, inkCost: number, exert: boolean, ...steps: EffectStep[]): AbilityDef => ability(name, { kind: "Activated", exert, inkCost }, ...steps);
 const SELF: CardFilter = { self: true };
 const ownFloodborn: CardFilter = { side: "own", types: ["Character"], classifications: ["Floodborn"] };
-const shift = (cost: number): Keyword => ({ kind: "Shift", cost });
-const str = (amount: number): Mod => ({ kind: "stat", stat: "strength", amount });
-const kw = (keyword: Keyword): Mod => ({ kind: "keyword", keyword });
-const flag = (f: "cantQuest" | "canChallengeReady"): Mod => ({ kind: "flag", flag: f });
 const myTurn: Condition = { kind: "turn", whose: "own" };
 const ownItem: CardFilter = { side: "own", types: ["Item"] };
 const draw1: EffectStep = { effectId: "draw", params: { n: 1 }, optional: true };
@@ -19,7 +11,6 @@ const draw1: EffectStep = { effectId: "draw", params: { n: 1 }, optional: true }
 const loot: EffectStep[] = [draw1, { effectId: "discard", ifPrevious: true, target: { side: "own", zone: "hand" } }];
 const banishesInChallenge = (name: string, ...steps: EffectStep[]): AbilityDef =>
   ability(name, onEvent({ event: "banished", subject: { other: true, types: ["Character"] }, inChallenge: true, banisher: SELF, turn: "own" }), ...steps);
-const all = (f: TargetFilter): TargetFilter => ({ ...f, all: true });
 
 /** Batch 3: the rest of Rise of the Floodborn that the engine can express (actions, songs, items, and more characters). */
 export const expansion3Cards = [

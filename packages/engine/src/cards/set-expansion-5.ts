@@ -1,19 +1,9 @@
 import { registerCard } from "../registry";
 import type { AbilityDef, CardFilter, Condition, EffectStep, EventFilter, InkColor, Keyword, Mod, TargetFilter } from "../types";
-import { action, addMod, character, item, onBanished, onChallenge, onPlay, onQuest, song } from "./helpers";
+import { ability, action, activated, addMod, all, character, flag, item, kw, onBanished, onChallenge, onEvent, onPlay, onQuest, shift, song, statics, str, wil } from "./helpers";
 
-const ability = (name: string, trigger: AbilityDef["trigger"], ...steps: EffectStep[]): AbilityDef => ({ name, trigger, steps });
-const onEvent = (event: EventFilter): AbilityDef["trigger"] => ({ kind: "On", event });
-const statics = (name: string, ...s: NonNullable<AbilityDef["statics"]>): AbilityDef => ({ name, trigger: { kind: "Static" }, steps: [], statics: s });
-const activated = (name: string, inkCost: number, exert: boolean, ...steps: EffectStep[]): AbilityDef => ability(name, { kind: "Activated", exert, inkCost }, ...steps);
 const SELF: CardFilter = { self: true };
-const shift = (cost: number): Keyword => ({ kind: "Shift", cost });
-const str = (amount: number): Mod => ({ kind: "stat", stat: "strength", amount });
-const wil = (amount: number): Mod => ({ kind: "stat", stat: "willpower", amount });
 const lore = (amount: number): Mod => ({ kind: "stat", stat: "lore", amount });
-const kw = (keyword: Keyword): Mod => ({ kind: "keyword", keyword });
-const flag = (f: "cantQuest" | "cantChallenge" | "cantBeChallenged" | "canChallengeReady" | "cantReady" | "cantBeDamaged"): Mod => ({ kind: "flag", flag: f });
-const all = (f: TargetFilter): TargetFilter => ({ ...f, all: true });
 const myTurn: Condition = { kind: "turn", whose: "own" };
 const damagedSelf: Condition = { kind: "sourceDamaged", damaged: true };
 const undamagedSelf: Condition = { kind: "sourceDamaged", damaged: false };

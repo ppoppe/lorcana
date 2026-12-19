@@ -7,7 +7,7 @@ import { bots } from "./data";
 import { CardView } from "./CardView";
 import { cardName, describeAction } from "./game";
 import type { GameView } from "./game";
-import { optionsFor, sourceUid, whyCantChallenge, whyCantQuest, whyNot } from "./moves";
+import { dropAction, optionsFor, sourceUid, whyNot } from "./moves";
 import type { Option } from "./moves";
 import { BotInfoModal, ConfirmModal, InspectModal, Modal, PendingModal, PileModal, SourceCard } from "./Overlays";
 import type { Inspected } from "./Overlays";
@@ -95,27 +95,9 @@ export function Board({ game, viewer, onMenu }: { game: GameView; viewer: 0 | 1;
     const els = document.elementsFromPoint(x, y);
     const zone = els.map((e) => e.closest<HTMLElement>("[data-drop]")).find((e) => e)?.dataset.drop;
     const onCard = els.map((e) => e.closest<HTMLElement>("[data-uid]")).find((e) => e && Number(e.dataset.uid) !== uid);
-    const opts = optionsFor(s, uid, legal);
-    if (onCard) {
-      const t = Number(onCard.dataset.uid);
-      for (const o of opts) { const a = o.targets?.get(t); if (a) { game.act(a); return; } }
-    }
-    const inHand = me.hand.some((c) => c.uid === uid);
-    if (zone === "quest" && !inHand) { // a character dropped on your lore box quests
-      const q = legal.find((m) => m.type === "QUEST" && m.uid === uid);
-      if (q) game.act(q); else flash(`Can't quest: ${whyCantQuest(s, uid) ?? "not now"}`);
-      return;
-    }
-    if (onCard && !inHand) { // a character dropped on a card that gives no legal move: say why
-      const t = Number(onCard.dataset.uid);
-      flash(them.play.some((c) => c.uid === t) ? `Can't challenge: ${whyCantChallenge(s, uid, t) ?? "not now"}` : "Can't drop it there");
-      return;
-    }
-    if (zone && inHand) {
-      const a = legal.find((m) => (zone === "play" ? m.type === "PLAY_CARD" && m.uid === uid && m.shiftOnto === undefined && !m.exerted && !m.alt : m.type === "INK_CARD" && m.uid === uid));
-      if (a) { game.act(a); return; }
-      flash(zone === "ink" ? `Can't ink that: ${opts.find((o) => o.label === "Add to inkwell")?.detail ?? "not now"}` : whyNot(s, uid));
-    }
+    const r = dropAction(s, legal, uid, { zone, ...(onCard ? { onCard: Number(onCard.dataset.uid) } : {}) }, viewer);
+    if (r && "act" in r) game.act(r.act);
+    else if (r) flash(r.why);
   };
   const dragOpts = drag ? optionsFor(s, drag.uid, legal) : [];
   const dragTargets = new Set<number>();

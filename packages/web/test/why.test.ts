@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createGame, getCard } from "../../engine/src/index";
-import { whyCantChallenge, whyCantQuest, whyNot } from "../src/moves";
+import { legalActions } from "../../engine/src/index";
+import { dropAction, whyCantChallenge, whyCantQuest, whyNot } from "../src/moves";
 import { decks } from "../src/data";
 
 /** A game with one chosen card from each deck moved into play (ready, dry), turn 3 so nothing is "just played". */
@@ -38,5 +39,16 @@ describe("why a quest is not possible", () => {
     expect(whyCantQuest(s, a.uid)).toMatch(/exerted/);
     a.exerted = false; a.dry = false;
     expect(whyCantQuest(s, a.uid)).toMatch(/just played/);
+  });
+});
+
+describe("dropping a card", () => {
+  it("explains a drop on a ready opposing character, and quests on the lore box", () => {
+    const { s, a, d } = scenario("goofy-marleys-clumsy-spirit", "sleepy-deep-sleeper");
+    const legal = legalActions(s);
+    expect(dropAction(s, legal, a.uid, { onCard: d.uid }, 0)).toEqual({ why: expect.stringMatching(/^Can't challenge/) });
+    const q = dropAction(s, legal, a.uid, { zone: "quest" }, 0);
+    expect(q && "act" in q ? q.act.type : "why").toBe(legal.some((m) => m.type === "QUEST" && m.uid === a.uid) ? "QUEST" : "why");
+    expect(dropAction(s, legal, a.uid, {}, 0)).toBeUndefined();
   });
 });

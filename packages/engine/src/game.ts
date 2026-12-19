@@ -1,7 +1,7 @@
 import { getCard } from "./registry";
 import { advance, answerPending, emit, queueTurnTriggers, startAbility, startAction } from "./resolver";
 import { shuffle } from "./rng";
-import { abilitiesOf, actionCost, challengeResist, defendBonus, cost, expireModifiers, getKeyword, hasFlag, hasKeyword, lore, matchingDiscounts, playDiscount, playPrice, shiftDiscount, strength, willpower } from "./derived";
+import { abilitiesOf, actionCost, challengeResist, defendBonus, cost, expireModifiers, flagInPlay, getKeyword, hasFlag, hasKeyword, lore, matchingDiscounts, playDiscount, playPrice, shiftDiscount, strength, willpower } from "./derived";
 import { findCard, findKeyword, other } from "./util";
 import type {
   Action, CardDefinition, CardInstance, GameEvent, GameState, PendingChoice, PlayerState,
@@ -10,7 +10,7 @@ import type {
 export const LORE_TO_WIN = 20;
 /** Lore a player needs to win: 25 while an opponent has a card that raises it (Donald Duck - Flustered Sorcerer). */
 export function loreToWin(state: GameState, p: 0 | 1): number {
-  return state.players[other(p)].play.some((c) => hasFlag(state, c, "raisesLoreToWin")) ? 25 : LORE_TO_WIN;
+  return flagInPlay(state, [other(p)], "raisesLoreToWin") ? 25 : LORE_TO_WIN;
 }
 export const HAND_SIZE = 7;
 
@@ -188,7 +188,7 @@ function planAction(state: GameState, p: 0 | 1, a: Action): Cost | undefined {
         if (!fits) return undefined;
         return mkCost(state, p, { ink: Math.max(0, shift.cost - playDiscount(state, c) - shiftDiscount(state, c)) });
       }
-      if ((getCard(c.defId).type === "Action" || getCard(c.defId).type === "Song") && state.players[other(p)].play.some((x) => hasFlag(state, x, "opponentsCantPlayActions"))) return undefined;
+      if ((getCard(c.defId).type === "Action" || getCard(c.defId).type === "Song") && flagInPlay(state, [other(p)], "opponentsCantPlayActions")) return undefined;
       return mkCost(state, p, { ink: playPrice(state, c) });
     }
     case "SING_SONG": {
@@ -196,8 +196,7 @@ function planAction(state: GameState, p: 0 | 1, a: Action): Cost | undefined {
       const singer = find(pl.play, a.singerUid);
       if (!song || !singer || getCard(song.defId).type !== "Song" || !isChar(singer)) return undefined;
       if (singValue(state, singer) < cost(state, song) || mustQuest(state, p, singer)) return undefined;
-      if (state.players[other(p)].play.some((x) => hasFlag(state, x, "opponentsCantSing"))) return undefined;
-      if (state.players[0].play.concat(state.players[1].play).some((x) => hasFlag(state, x, "noSinging"))) return undefined; // Gantu
+      if (flagInPlay(state, [other(p)], "opponentsCantSing") || flagInPlay(state, [0, 1], "noSinging")) return undefined; // Gantu: noSinging affects everyone
       return mkCost(state, p, { exert: [singer.uid] });
     }
     case "QUEST": {

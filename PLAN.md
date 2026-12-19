@@ -2,7 +2,7 @@
 
 ## Next Up
 - Cards: all identified set 2/7/12 cards are coded (Merlin included). Online hidden-info leaks fixed (feed, own deck, face-down ink).
-- Next: first real two-iPad session (4.1 never tried on hardware); Titus's feedback; 3.5 table backgrounds; engine cleanup candidates from review: share card-set helpers in cards/helpers.ts, merge sourceExerted/sourceDamaged/sourceShifted into `exists`, anyInPlay flag helper; split Board.tsx drop rules into moves.ts; online guest match log.
+- Next: first real two-iPad session (4.1 never tried on hardware); Titus's feedback; 3.5 table backgrounds; remaining review cleanups: merge sourceExerted/sourceDamaged/sourceShifted conditions into `exists` (retargets ~24 cards), let effects write results to their frame instead of resolver special cases (`discardToBottom`, `heal`, `mill`), tidy misplaced comments in types.ts; online guest match log. (Done: shared card-set helpers, `flagInPlay`, `dropAction` in moves.ts.)
 - Perf: ~90 games/s on 8 threads; `structuredClone` in `reduce` is now the top cost if more speed is needed. Typecheck sim with `npx tsc --noEmit -p packages/sim` (it has Node types; the root config does not).
 - Strategy editing by the user's son is deferred until after Phase 3. Known approximations: Lenny "once per turn" only while exerted; Strange Things = two optional picks; challenge triggers resolve after damage; Reckless not enforced.
 

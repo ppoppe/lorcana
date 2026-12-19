@@ -133,3 +133,27 @@ export function whyNot(state: GameState, uid: number): string {
   }
   return `${cardName(state, uid)} has no legal moves`;
 }
+
+/** What dropping a card means. `zone` is the drop zone under the finger ("play", "ink", "quest"), `onCard` another card under it. Returns the move to make, or the reason it can't be done. */
+export function dropAction(state: GameState, legal: Action[], uid: number, drop: { zone?: string; onCard?: number }, viewer: 0 | 1): { act: Action } | { why: string } | undefined {
+  const opts = optionsFor(state, uid, legal);
+  if (drop.onCard !== undefined) {
+    for (const o of opts) { const a = o.targets?.get(drop.onCard); if (a) return { act: a }; }
+  }
+  const inHand = state.players[viewer].hand.some((c) => c.uid === uid);
+  if (drop.zone === "quest" && !inHand) { // a character dropped on your lore box quests
+    const q = legal.find((m) => m.type === "QUEST" && m.uid === uid);
+    return q ? { act: q } : { why: `Can't quest: ${whyCantQuest(state, uid) ?? "not now"}` };
+  }
+  if (drop.onCard !== undefined && !inHand) { // a character dropped on a card that gives no legal move: say why
+    const t = drop.onCard;
+    const theirs = state.players[other(viewer)].play.some((c) => c.uid === t);
+    return { why: theirs ? `Can't challenge: ${whyCantChallenge(state, uid, t) ?? "not now"}` : "Can't drop it there" };
+  }
+  if (drop.zone && inHand) {
+    const a = legal.find((m) => (drop.zone === "play" ? m.type === "PLAY_CARD" && m.uid === uid && m.shiftOnto === undefined && !m.exerted && !m.alt : m.type === "INK_CARD" && m.uid === uid));
+    if (a) return { act: a };
+    return { why: drop.zone === "ink" ? `Can't ink that: ${opts.find((o) => o.label === "Add to inkwell")?.detail ?? "not now"}` : whyNot(state, uid) };
+  }
+  return undefined;
+}

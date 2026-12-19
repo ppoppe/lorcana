@@ -1,15 +1,10 @@
 import { registerCard } from "../registry";
 import type { AbilityDef, CardFilter, CardType, Condition, EffectStep, EventFilter, Keyword, Mod } from "../types";
-import { addMod, character, onPlay, onQuest } from "./helpers";
+import { ability, addMod, character, onEvent, onPlay, onQuest, shift, statics, str } from "./helpers";
 
-const ability = (name: string, trigger: AbilityDef["trigger"], ...steps: EffectStep[]): AbilityDef => ({ name, trigger, steps });
-const onEvent = (event: EventFilter): AbilityDef["trigger"] => ({ kind: "On", event });
-const statics = (name: string, ...s: NonNullable<AbilityDef["statics"]>): AbilityDef => ({ name, trigger: { kind: "Static" }, steps: [], statics: s });
 const ALL_TYPES: CardType[] = ["Action", "Song", "Item", "Location", "Character"];
 const SELF: CardFilter = { self: true };
 const ownAction: CardFilter = { side: "own", types: ["Action", "Song"] };
-const shift = (cost: number): Keyword => ({ kind: "Shift", cost });
-const str = (amount: number): Mod => ({ kind: "stat", stat: "strength", amount });
 const lore = (amount: number, per?: "damage" | "opposingHand"): Mod => ({ kind: "stat", stat: "lore", amount, ...(per ? { per } : {}) });
 const oppHandEmpty: Condition = { kind: "handSize", side: "opposing", max: 0 };
 const ownCharacters: CardFilter = { side: "own", types: ["Character"] };

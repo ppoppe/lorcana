@@ -1,16 +1,11 @@
 import { registerCard } from "../registry";
 import type { AbilityDef, CardFilter, CardType, EffectStep, EventFilter, Keyword, Mod } from "../types";
-import { addMod, character, onBanished, onChallenge, onPlay, onQuest } from "./helpers";
+import { ability, addMod, character, onBanished, onChallenge, onEvent, onPlay, onQuest, shift, statics, str } from "./helpers";
 
-const ability = (name: string, trigger: AbilityDef["trigger"], ...steps: EffectStep[]): AbilityDef => ({ name, trigger, steps });
-const onEvent = (event: EventFilter): AbilityDef["trigger"] => ({ kind: "On", event });
-const statics = (name: string, ...s: NonNullable<AbilityDef["statics"]>): AbilityDef => ({ name, trigger: { kind: "Static" }, steps: [], statics: s });
 const ALL_TYPES: CardType[] = ["Character", "Action", "Song", "Item", "Location"];
 const own: CardFilter = { side: "own" };
 const ownFloodborn: CardFilter = { side: "own", types: ["Character"], classifications: ["Floodborn"] };
 const ownAction: CardFilter = { side: "own", types: ["Action", "Song"] };
-const shift = (cost: number): Keyword => ({ kind: "Shift", cost });
-const str = (amount: number): Mod => ({ kind: "stat", stat: "strength", amount });
 const dwarfs = (extra: CardFilter = {}): CardFilter => ({ side: "own", classifications: ["Seven Dwarfs"], ...extra });
 
 /**
