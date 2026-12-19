@@ -60,5 +60,6 @@ export default defineConfig({
     }),
   ],
   build: { target: ["safari12"] }, // iOS 12 iPads: esbuild lowers ??, ?., class fields, ...
-  server: { host: true, fs: { allow: ["../.."] } },
+  preview: { host: true, allowedHosts: [".local"] }, // reach it by the Mac's Bonjour name (e.g. narnia.local), not just the IP
+  server: { host: true, allowedHosts: [".local"], fs: { allow: ["../.."] } },
 });
