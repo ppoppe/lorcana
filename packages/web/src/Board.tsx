@@ -1,4 +1,4 @@
-import { TABLES, loadTable, saveTable, tableCss } from "./tables";
+import { TABLES, loadTable, matUrl, saveTable, tableCss } from "./tables";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { getCard, loreToWin, other } from "../../engine/src/index";
@@ -198,6 +198,7 @@ export function Board({ game, viewer, onMenu }: { game: GameView; viewer: 0 | 1;
 
   return (
     <div className="stage" ref={stage} style={{ width: STAGE_W, height: STAGE_H, ["--table-bg" as string]: tableCss(table) }}>
+      {matUrl(table) && <div className="matart" style={{ backgroundImage: `url(${matUrl(table)})` }} />}
       <div className="opphand"><span>{oppBot ? "Bot" : online ? "Opponent" : `Player ${opp + 1}`} hand · {them.hand.length}</span>{them.hand.slice(0, 12).map((c) => <i key={c.uid} />)}</div>
 
       <div className="mat opp">
@@ -263,7 +264,7 @@ export function Board({ game, viewer, onMenu }: { game: GameView; viewer: 0 | 1;
           <h3>Menu</h3>
           <div className="row col">
             <div className="tables">{TABLES.map((t) => (
-              <button key={t.id} className={`tablechip ${t.id === table ? "on" : ""}`} style={{ background: t.css }} onClick={() => { setTable(t.id); saveTable(t.id); }}><span>{t.label}</span></button>
+              <button key={t.id} className={`tablechip ${t.id === table ? "on" : ""}`} style={{ background: t.mat ? `url(${matUrl(t.id)}) center/cover, ${t.css}` : t.css }} onClick={() => { setTable(t.id); saveTable(t.id); }}><span>{t.label}</span></button>
             ))}</div>
             <button className="opt alt" onClick={() => setHints(!hintsEnabled)}>Bot Hint button: {hintsEnabled ? "On" : "Off"}</button>
             <button className="opt alt" onClick={() => setModal({ kind: "leave" })}>Leave game</button>

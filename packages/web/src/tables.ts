@@ -1,8 +1,12 @@
 /** Pickable table backgrounds: plain CSS, so nothing copyrighted is shipped. The board reads one CSS variable (--table-bg). */
-export interface TableTheme { id: string; label: string; css: string }
+export interface TableTheme { id: string; label: string; css: string; mat?: string } // `mat`: an image (in public/tables/, 2320×636) under your half of the table
+
+const MATS = `${import.meta.env.BASE_URL}tables/`;
 
 export const TABLES: TableTheme[] = [
   { id: "night", label: "Midnight", css: "radial-gradient(ellipse at 50% 50%,#26364f,#121a26)" },
+  { id: "loki", label: "Loki", css: "radial-gradient(ellipse at 50% 50%,#1b3a30,#08140f)", mat: "loki.webp" },
+  { id: "cap", label: "Captain America", css: "radial-gradient(ellipse at 50% 50%,#1d2c40,#080d15)", mat: "cap-shield.webp" },
   { id: "felt", label: "Green felt", css: "repeating-linear-gradient(45deg,#ffffff06 0 2px,#0000 2px 4px),radial-gradient(ellipse at 50% 50%,#2c7a4b,#0f3a22)" },
   { id: "wood", label: "Wood", css: "repeating-linear-gradient(90deg,#0000 0 38px,#0003 38px 40px),repeating-linear-gradient(0deg,#ffffff08 0 3px,#0000 3px 9px),linear-gradient(135deg,#7a5230,#4a2f19)" },
   { id: "royal", label: "Royal", css: "radial-gradient(circle at 50% 50%,#5b3a8f,#1f1236)" },
@@ -16,3 +20,4 @@ const KEY = "lorcana.table";
 export const loadTable = (): string => { try { const id = localStorage.getItem(KEY); return TABLES.some((t) => t.id === id) ? (id as string) : "night"; } catch { return "night"; } };
 export const saveTable = (id: string): void => { try { localStorage.setItem(KEY, id); } catch { /* private mode: just don't remember */ } };
 export const tableCss = (id: string): string => (TABLES.find((t) => t.id === id) ?? (TABLES[0] as TableTheme)).css;
+export const matUrl = (id: string): string | undefined => { const m = TABLES.find((t) => t.id === id)?.mat; return m ? MATS + m : undefined; };
