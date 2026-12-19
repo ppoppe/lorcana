@@ -1,5 +1,6 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import legacy from "@vitejs/plugin-legacy";
 import { VitePWA } from "vite-plugin-pwa";
 import { mkdirSync, writeFileSync } from "node:fs";
 import type { Plugin } from "vite";
@@ -33,6 +34,8 @@ export default defineConfig({
   plugins: [
     debugState(),
     react(),
+    // Old iPads (iOS 12 = Safari 12): transpile for them and bundle polyfills (structuredClone, ...) into the one modern bundle. Build only; `npm run dev` is for modern browsers.
+    legacy({ targets: ["ios >= 12"], renderLegacyChunks: false, modernPolyfills: true }),
     VitePWA({
       registerType: "autoUpdate", // a new deploy replaces the cached app on the next launch
       includeAssets: ["icons/apple-touch-icon.png"],
@@ -56,5 +59,6 @@ export default defineConfig({
       workbox: { globPatterns: ["**/*.{js,css,html,png,svg,webp}"], navigateFallback: "index.html" },
     }),
   ],
+  build: { target: ["safari12"] }, // iOS 12 iPads: esbuild lowers ??, ?., class fields, ...
   server: { host: true, fs: { allow: ["../.."] } },
 });
