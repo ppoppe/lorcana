@@ -1,3 +1,4 @@
+import { TABLES, loadTable, saveTable, tableCss } from "./tables";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { getCard, loreToWin, other } from "../../engine/src/index";
@@ -37,6 +38,7 @@ export function Board({ game, viewer, onMenu }: { game: GameView; viewer: 0 | 1;
   const [inspect, setInspect] = useState<Inspected | null>(null);
   const [toast, setToast] = useState("");
   const [hintOn, setHintOn] = useState(false);
+  const [table, setTable] = useState(loadTable);
   const [hintsEnabled, setHintsEnabled] = useState(() => localStorage.getItem("lorcana.hints") === "1"); // off by default: cleaner board
   const setHints = (on: boolean): void => { localStorage.setItem("lorcana.hints", on ? "1" : "0"); setHintsEnabled(on); setHintOn(false); };
   const [modal, setModal] = useState<Modal>(null);
@@ -195,7 +197,7 @@ export function Board({ game, viewer, onMenu }: { game: GameView; viewer: 0 | 1;
   const handFont = me.hand.length > 9 ? 10 : 11.3;
 
   return (
-    <div className="stage" ref={stage} style={{ width: STAGE_W, height: STAGE_H }}>
+    <div className="stage" ref={stage} style={{ width: STAGE_W, height: STAGE_H, ["--table-bg" as string]: tableCss(table) }}>
       <div className="opphand"><span>{oppBot ? "Bot" : online ? "Opponent" : `Player ${opp + 1}`} hand · {them.hand.length}</span>{them.hand.slice(0, 12).map((c) => <i key={c.uid} />)}</div>
 
       <div className="mat opp">
@@ -260,6 +262,9 @@ export function Board({ game, viewer, onMenu }: { game: GameView; viewer: 0 | 1;
         <Modal onClose={() => setModal(null)}>
           <h3>Menu</h3>
           <div className="row col">
+            <div className="tables">{TABLES.map((t) => (
+              <button key={t.id} className={`tablechip ${t.id === table ? "on" : ""}`} style={{ background: t.css }} onClick={() => { setTable(t.id); saveTable(t.id); }}><span>{t.label}</span></button>
+            ))}</div>
             <button className="opt alt" onClick={() => setHints(!hintsEnabled)}>Bot Hint button: {hintsEnabled ? "On" : "Off"}</button>
             <button className="opt alt" onClick={() => setModal({ kind: "leave" })}>Leave game</button>
             <button className="opt" onClick={() => setModal(null)}>Back to game</button>
