@@ -106,6 +106,7 @@ export function Board({ game, viewer, onMenu }: { game: GameView; viewer: 0 | 1;
     const onCard = els.map((e) => e.closest<HTMLElement>("[data-uid]")).find((e) => e && Number(e.dataset.uid) !== uid);
     const r = dropAction(s, legal, uid, { zone, ...(onCard ? { onCard: Number(onCard.dataset.uid) } : {}) }, viewer);
     if (r && "act" in r) game.act(r.act);
+    else if (r && "pick" in r) { setSel(r.pick); flash("Choose how to play it"); } // the same menu as tapping the card
     else if (r) flash(r.why);
   };
   const dragOpts = drag ? optionsFor(s, drag.uid, legal) : [];

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Game } from "../src/game";
+import { dropAction } from "../src/moves";
 import type { Setup } from "../src/game";
 import { coachFor } from "../src/coach";
 import type { CoachKind } from "../src/coach";
@@ -58,5 +59,20 @@ describe("Tutorial", () => {
   it("every run of the tutorial starts from the same opening hand", () => {
     const hand = (g: Game) => g.state.players[0].hand.map((c) => c.defId).join(",");
     expect(hand(new Game(tut(TUTORIAL_SEED)))).toBe(hand(new Game(tut(TUTORIAL_SEED))));
+  });
+});
+
+describe("dragging a card from hand to the play area", () => {
+  it("asks how to play a card that can enter exerted (Lord MacGuffin) instead of choosing for you", () => {
+    const g = new Game({ ...tut(5), mode: "pass", tutorial: false });
+    g.act({ type: "MULLIGAN", uids: [] }); g.act({ type: "MULLIGAN", uids: [] });
+    const p = g.state.players[0];
+    const mac = p.deck.splice(p.deck.findIndex((c) => c.defId === "lord-macguffin-clever-swordsman"), 1)[0]!;
+    p.hand.push(mac);
+    for (let k = 0; k < 6; k++) p.inkwell.push({ uid: 9000 + k, defId: mac.defId, exerted: false, damage: 0, dry: true, atLocation: null });
+    const r = dropAction(g.state, g.legal(), mac.uid, { zone: "play" }, 0);
+    expect(r).toEqual({ pick: mac.uid });
+    const plain = p.hand.find((c) => c.defId !== mac.defId && g.legal().some((a) => a.type === "PLAY_CARD" && a.uid === c.uid && !a.exerted));
+    if (plain) expect(dropAction(g.state, g.legal(), plain.uid, { zone: "play" }, 0)).toMatchObject({ act: { type: "PLAY_CARD" } });
   });
 });

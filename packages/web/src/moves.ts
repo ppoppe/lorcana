@@ -135,7 +135,7 @@ export function whyNot(state: GameState, uid: number): string {
 }
 
 /** What dropping a card means. `zone` is the drop zone under the finger ("play", "ink", "quest"), `onCard` another card under it. Returns the move to make, or the reason it can't be done. */
-export function dropAction(state: GameState, legal: Action[], uid: number, drop: { zone?: string; onCard?: number }, viewer: 0 | 1): { act: Action } | { why: string } | undefined {
+export function dropAction(state: GameState, legal: Action[], uid: number, drop: { zone?: string; onCard?: number }, viewer: 0 | 1): { act: Action } | { pick: number } | { why: string } | undefined {
   const opts = optionsFor(state, uid, legal);
   if (drop.onCard !== undefined) {
     for (const o of opts) { const a = o.targets?.get(drop.onCard); if (a) return { act: a }; }
@@ -150,6 +150,7 @@ export function dropAction(state: GameState, legal: Action[], uid: number, drop:
     const theirs = state.players[other(viewer)].play.some((c) => c.uid === t);
     return { why: theirs ? `Can't challenge: ${whyCantChallenge(state, uid, t) ?? "not now"}` : "Can't drop it there" };
   }
+  if (drop.zone === "play" && inHand && legal.some((m) => m.type === "PLAY_CARD" && m.uid === uid && m.exerted)) return { pick: uid }; // more than one way to play it (e.g. enter exerted): ask
   if (drop.zone && inHand) {
     const a = legal.find((m) => (drop.zone === "play" ? m.type === "PLAY_CARD" && m.uid === uid && m.shiftOnto === undefined && !m.exerted && !m.alt : m.type === "INK_CARD" && m.uid === uid));
     if (a) return { act: a };
