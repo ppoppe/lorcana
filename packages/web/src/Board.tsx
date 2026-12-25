@@ -6,6 +6,7 @@ import type { Action, CardInstance } from "../../engine/src/index";
 import { bots } from "./data";
 import { CardView } from "./CardView";
 import { cardName, describeAction } from "./game";
+import { LESSONS, coachFor } from "./coach";
 import type { GameView } from "./game";
 import { dropAction, optionsFor, sourceUid, whyNot } from "./moves";
 import type { Option } from "./moves";
@@ -59,7 +60,14 @@ export function Board({ game, viewer, onMenu }: { game: GameView; viewer: 0 | 1;
   const canAct = new Set<number>();
   if (myTurn && !pend && !targeting) for (const a of legal) { const u = sourceUid(a); if (u !== undefined) canAct.add(u); }
   const hint = hintOn && myTurn && !pend && s.phase === "main" ? game.hint() : [];
-  const hintTop = hint[0]?.action;
+  // "Learn to play": the coach picks the move that glows, and explains each kind of move the first time it comes up.
+  const tutorial = !!game.setup.tutorial;
+  const [seen, setSeen] = useState<ReadonlySet<string>>(new Set());
+  const coach = tutorial && !game.over ? coachFor(s, legal, viewer) : null;
+  const lessonKey = !tutorial || game.over || modal || inspect || pend ? null
+    : !seen.has("welcome") ? "welcome" : coach && coach.kind in LESSONS && !seen.has(coach.kind) && myTurn ? (coach.kind as keyof typeof LESSONS) : null;
+  const lesson = lessonKey ? LESSONS[lessonKey as keyof typeof LESSONS] : null;
+  const hintTop = tutorial ? coach?.action : hint[0]?.action;
   const hintUid = hintTop ? sourceUid(hintTop) : undefined;
   const hintTarget = hintTop?.type === "CHALLENGE" ? hintTop.defender : undefined;
 
@@ -148,7 +156,7 @@ export function Board({ game, viewer, onMenu }: { game: GameView; viewer: 0 | 1;
   const oppName = oppBot ? `Bot · ${botName}` : online ? "Opponent" : `Player ${opp + 1}`;
   const turnOf = s.active === viewer ? (game.botSeat === null && !online ? `Player ${viewer + 1}'s turn` : "Your turn") : online ? "Opponent's turn" : game.botSeat === null ? `Player ${opp + 1}'s turn` : "Bot's turn";
   const last = game.feed[game.feed.length - 1];
-  const prompt = targeting?.prompt ?? (pendMap ? "Choose a target" : !myTurn && !game.over ? (oppBot ? "Bot is thinking…" : online ? "Waiting for your opponent…" : "") : last ?? "");
+  const prompt = targeting?.prompt ?? (pendMap ? "Choose a target" : coach ? coach.short : !myTurn && !game.over ? (oppBot ? "Bot is thinking…" : online ? "Waiting for your opponent…" : "") : last ?? "");
   const canPassFree = !legal.some((a) => a.type === "QUEST" || a.type === "PLAY_CARD");
 
   const pile = (seat: 0 | 1): ReactNode => {
@@ -196,7 +204,7 @@ export function Board({ game, viewer, onMenu }: { game: GameView; viewer: 0 | 1;
         <span className="phase">Turn {s.turn} · <b>{turnOf}</b>{myTurn && s.phase === "main" ? ` · ${readyInk} of ${me.inkwell.length} ink ready` : ""}</span>
         <span className="prompt" style={{ visibility: prompt ? "visible" : "hidden" }}>{prompt || "\u00a0"}</span>
         <span className="btns">
-          {hintsEnabled && !online && <button className={`btn hintbtn ${hintOn ? "on" : ""}`} onClick={() => setHintOn(!hintOn)}>💡 Hint</button>}
+          {hintsEnabled && !online && !tutorial && <button className={`btn hintbtn ${hintOn ? "on" : ""}`} onClick={() => setHintOn(!hintOn)}>💡 Hint</button>}
           <button className="btn ghost" disabled={!game.canUndoBy(viewer) || !myTurn} onClick={() => game.undo()}>Undo</button>
           <button className={`btn ${hintTop?.type === "PASS_TURN" ? "hinted" : ""}`} disabled={!myTurn || !!pend || s.phase !== "main"}
             onClick={() => (canPassFree ? game.act({ type: "PASS_TURN" }) : setModal({ kind: "pass" }))}>Pass turn</button>
@@ -223,6 +231,13 @@ export function Board({ game, viewer, onMenu }: { game: GameView; viewer: 0 | 1;
 
       {drag && (() => { const c = me.hand.find((x) => x.uid === drag.uid) ?? me.play.find((x) => x.uid === drag.uid); return c ? <div className="dragghost" style={{ left: drag.x, top: drag.y }}><CardView defId={c.defId} inst={c} state={s} size={11} /></div> : null; })()}
       {toast && <div className="toast">{toast}</div>}
+      {lesson && lessonKey && (
+        <Modal>
+          <h3>{lesson.title}</h3>
+          {lesson.lines.map((l, i) => <p key={i} className="lessonp">{l}</p>)}
+          <div className="row"><button className="opt" onClick={() => setSeen(new Set(Array.from(seen).concat(lessonKey)))}>{lessonKey === "welcome" ? "Let's play!" : "Got it"}</button></div>
+        </Modal>
+      )}
       {targeting && !pend && <div className="banner"><span>{targeting.prompt} tap a red target</span><button className="cancel" onClick={() => setTargeting(null)}>Cancel</button></div>}
       {pendMap && pend?.kind === "target" && <><div className="banner"><span>{cardName(s, pend.sourceUid)}: choose a target</span>{game.canCancelBy(viewer) && <button className="cancel" onClick={() => game.cancel()}>↩ Cancel</button>}</div><div className="srcpanel"><SourceCard state={s} uid={pend.sourceUid} w={200} /></div></>}
 

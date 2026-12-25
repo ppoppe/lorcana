@@ -1,0 +1,100 @@
+import { findCard, getCard, strength, willpower } from "../../engine/src/index";
+import type { Action, GameState } from "../../engine/src/index";
+
+export type CoachKind = "ink" | "play" | "challenge" | "quest" | "pass" | "choice" | "wait";
+
+/** What the tutorial coach says right now, and which move it points at (that card or button glows on the board). */
+export interface Coach { kind: CoachKind; action?: Action; short: string; }
+
+/** A longer explanation, shown once the first time a lesson comes up. */
+export const LESSONS: Record<"welcome" | "ink" | "play" | "challenge" | "quest" | "pass", { title: string; lines: string[] }> = {
+  welcome: {
+    title: "Welcome to Lorcana!",
+    lines: [
+      "The goal: be the first player to collect 20 lore.",
+      "You earn lore by sending your characters on quests. On your turn you can add ink, play cards, quest or challenge, and then pass.",
+      "Don't worry about remembering it all. I'll point at what to do next. Look for the glowing card or button, and tap it.",
+    ],
+  },
+  ink: {
+    title: "Add ink",
+    lines: [
+      "Ink is the energy that pays for your cards. Once each turn you may add one card from your hand to your inkwell (face down).",
+      "Every card in your inkwell gives you 1 ink to spend each turn. Tap the glowing card, then choose Ink.",
+    ],
+  },
+  play: {
+    title: "Play a character",
+    lines: [
+      "The number in a card's top corner is its ink cost. You can play it if you have that much ready ink.",
+      "A new character needs to wait one turn before it can quest or challenge. Tap the glowing card, then choose Play.",
+    ],
+  },
+  quest: {
+    title: "Go on a quest",
+    lines: [
+      "Questing sends a character to earn lore. The gold number on the card says how much.",
+      "The character tilts sideways (that's called exerted) and rests until your next turn. Tap the glowing character, then choose Quest.",
+    ],
+  },
+  challenge: {
+    title: "Challenge!",
+    lines: [
+      "You can attack a tilted (exerted) character of your opponent's. Your characters hit each other with their strength.",
+      "If a character takes damage equal to its willpower, it is banished. This attack is a good one: yours wins and survives. Tap your glowing character, then the glowing target.",
+    ],
+  },
+  pass: {
+    title: "Pass the turn",
+    lines: [
+      "When you have nothing good left to do, pass the turn. Your tilted characters and ink stand back up at the start of your next turn, and you draw a card.",
+    ],
+  },
+};
+
+/** A challenge worth showing a beginner: it banishes the defender and the attacker survives. */
+function goodChallenge(state: GameState, legal: Action[]): Action | undefined {
+  for (const a of legal) {
+    if (a.type !== "CHALLENGE") continue;
+    const att = findCard(state, a.attacker)?.card, def = findCard(state, a.defender)?.card;
+    if (!att || !def || getCard(def.defId).type !== "Character") continue;
+    if (strength(state, att) >= willpower(state, def) - def.damage && strength(state, def) < willpower(state, att) - att.damage) return a;
+  }
+  return undefined;
+}
+
+const cost = (state: GameState, uid: number): number => { const f = findCard(state, uid); return f ? getCard(f.card.defId).cost : 0; };
+
+/** Suggest the next sensible move for `me`: ink, then play, then a good challenge, then quest, then pass. */
+export function coachFor(state: GameState, legal: Action[], me: 0 | 1): Coach | null {
+  if (state.phase === "gameOver") return null;
+  const pend = state.pending;
+  if (pend) {
+    return pend.player === me ? { kind: "choice", short: "👉 Make a choice. Tap one of the glowing cards or the buttons." } : { kind: "wait", short: "Your opponent is choosing…" };
+  }
+  const acting = state.active;
+  if (acting !== me) return { kind: "wait", short: "Your opponent's turn. Watch what they do!" };
+  const inks = legal.filter((a): a is Extract<Action, { type: "INK_CARD" }> => a.type === "INK_CARD");
+  if (inks.length > 0) {
+    const pick = inks.reduce((best, a) => (cost(state, a.uid) > cost(state, best.uid) ? a : best));
+    return { kind: "ink", action: pick, short: "👉 Add ink: tap the glowing card, then tap Ink." };
+  }
+  const plays = legal.filter((a): a is Extract<Action, { type: "PLAY_CARD" }> => a.type === "PLAY_CARD" && a.shiftOnto === undefined && !a.alt && !a.exerted);
+  if (plays.length > 0) {
+    const isChar = (uid: number): boolean => { const f = findCard(state, uid); return !!f && getCard(f.card.defId).type === "Character"; };
+    const pick = plays.reduce((best, a) => {
+      const ca = isChar(a.uid) ? 1 : 0, cb = isChar(best.uid) ? 1 : 0;
+      return ca !== cb ? (ca > cb ? a : best) : cost(state, a.uid) > cost(state, best.uid) ? a : best;
+    });
+    return { kind: "play", action: pick, short: "👉 Play a card: tap the glowing card, then tap Play." };
+  }
+  const ch = goodChallenge(state, legal);
+  if (ch) return { kind: "challenge", action: ch, short: "👉 Challenge! Tap the glowing character, then the glowing target." };
+  const quests = legal.filter((a): a is Extract<Action, { type: "QUEST" }> => a.type === "QUEST");
+  if (quests.length > 0) {
+    const lore = (uid: number): number => { const f = findCard(state, uid); return f ? getCard(f.card.defId).lore ?? 0 : 0; };
+    const pick = quests.reduce((best, a) => (lore(a.uid) > lore(best.uid) ? a : best));
+    return { kind: "quest", action: pick, short: "👉 Quest for lore: tap the glowing character, then tap Quest." };
+  }
+  return { kind: "pass", action: { type: "PASS_TURN" }, short: "👉 All done? Tap Pass turn." };
+}

@@ -5,6 +5,7 @@ import { playableDecks, loadSaved } from "./decks";
 import { CardView } from "./CardView";
 import type { GameView, Setup } from "./game";
 import { cleanCode } from "./peer";
+import { TUTORIAL_DECKS } from "./tutorial";
 import { InspectModal } from "./Overlays";
 import type { Inspected } from "./Overlays";
 
@@ -60,6 +61,7 @@ export function SetupScreen({ onStart, onOnline, onDecks }: { onStart: (s: Setup
       <div className="row">
         <button className="bigbtn" onClick={() => onStart({ mode, deck0, deck1, bot, first, seed: Math.floor(Math.random() * 2 ** 31) })}>Start</button>
         <button className="bigbtn alt" onClick={onDecks}>My decks</button>
+        <button className="bigbtn learn" onClick={() => onStart({ mode: "bot", deck0: TUTORIAL_DECKS.player, deck1: TUTORIAL_DECKS.bot, bot: "random", first: 0, seed: Math.floor(Math.random() * 2 ** 31), tutorial: true })}>🎓 Learn to play</button>
       </div>
     </div>
   );

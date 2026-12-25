@@ -3,6 +3,7 @@ import { DecisionLogger, actingPlayer, chooseAction, createGame, findCard, getCa
 import type { Action, GameState, ScoredAction, Strategy } from "../../engine/src/index";
 import { hintBotId, makeBot } from "./data";
 import { findDeck } from "./decks";
+import { tutorialOpening } from "./tutorial";
 
 export interface Setup {
   mode: "bot" | "pass" | "online"; // online: two devices, one seat each (see online.ts)
@@ -13,6 +14,7 @@ export interface Setup {
   seed: number;
   cards0?: string[]; // explicit card lists (online play: the other device's own deck); otherwise looked up by id
   cards1?: string[];
+  tutorial?: boolean; // "Learn to play": friendly opening hand, no mulligan, a coach on the board
 }
 
 interface Snapshot { state: GameState; logLen: number; feedLen: number; actor: 0 | 1 }
@@ -92,13 +94,15 @@ export class Game implements GameView {
     if (!c0 || !c1) throw new Error("Unknown deck");
     const d0 = { cards: c0 }, d1 = { cards: c1 };
     const first = setup.first === "random" ? ((setup.seed & 1) as 0 | 1) : setup.first;
-    this.state = createGame([d0.cards, d1.cards], setup.seed, first);
+    let seed = setup.seed;
+    if (setup.tutorial) { const t = tutorialOpening([d0.cards, d1.cards], setup.seed); this.state = t.state; seed = t.seed; }
+    else this.state = createGame([d0.cards, d1.cards], setup.seed, first);
     this.botSeat = setup.mode === "bot" ? 1 : null;
     this.bot = setup.mode === "bot" ? makeBot(setup.bot, setup.seed) : null;
     this.hintBot = makeBot(hintBotId(setup.bot), setup.seed);
     if (setup.mode === "bot") { const mats = TABLES.filter((t) => t.mat); this.oppMat = mats[setup.seed % mats.length]?.id; } // the bot gets a mat of its own
     this.logger = new DecisionLogger({
-      seed: setup.seed, first, decks: [d0.cards, d1.cards],
+      seed, first, decks: [d0.cards, d1.cards],
       players: ["human", setup.mode === "bot" ? `bot:${this.bot?.name ?? "?"}` : "human"],
     });
   }
