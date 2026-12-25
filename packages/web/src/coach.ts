@@ -84,7 +84,11 @@ export function coachFor(state: GameState, legal: Action[], me: 0 | 1): Coach | 
   if (acting !== me) return { kind: "wait", short: "Your opponent's turn. Watch what they do!" };
   // Never ink the card the turn-7 lesson is about: if he is the only choice, skip inking this turn.
   const inks = legal.filter((a): a is Extract<Action, { type: "INK_CARD" }> => a.type === "INK_CARD" && findCard(state, a.uid)?.card.defId !== LENNY);
-  if (inks.length > 0) {
+  // Inking every turn is not a rule: once the inkwell covers the most expensive card in hand (and there are 5+), keep the cards instead.
+  const have = state.players[me].inkwell.length;
+  const priciest = Math.max(0, ...state.players[me].hand.filter((c) => c.defId !== LENNY).map((c) => getCard(c.defId).cost));
+  const enough = have >= 8 || (have >= 5 && priciest <= have);
+  if (inks.length > 0 && !enough) {
     const pool = inks;
     const pick = pool.reduce((best, a) => (cost(state, a.uid) > cost(state, best.uid) ? a : best));
     return { kind: "ink", action: pick, short: "👉 Add ink: tap the glowing card, then tap Ink." };
