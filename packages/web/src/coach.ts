@@ -1,13 +1,14 @@
 import { findCard, getCard, strength, willpower } from "../../engine/src/index";
 import type { Action, GameState } from "../../engine/src/index";
+import { LENNY } from "./tutorial";
 
-export type CoachKind = "ink" | "play" | "challenge" | "quest" | "pass" | "choice" | "wait";
+export type CoachKind = "ink" | "play" | "read" | "challenge" | "quest" | "pass" | "choice" | "wait";
 
 /** What the tutorial coach says right now, and which move it points at (that card or button glows on the board). */
 export interface Coach { kind: CoachKind; action?: Action; short: string; }
 
 /** A longer explanation, shown once the first time a lesson comes up. */
-export const LESSONS: Record<"welcome" | "ink" | "play" | "challenge" | "quest" | "pass", { title: string; lines: string[] }> = {
+export const LESSONS: Record<"welcome" | "ink" | "play" | "read" | "challenge" | "quest" | "pass", { title: string; lines: string[] }> = {
   welcome: {
     title: "Welcome to Lorcana!",
     lines: [
@@ -17,21 +18,28 @@ export const LESSONS: Record<"welcome" | "ink" | "play" | "challenge" | "quest" 
     ],
   },
   ink: {
-    title: "Add ink",
+    title: "Add Ink",
     lines: [
       "Ink is the energy that pays for your cards. Once each turn you may add one card from your hand to your inkwell (face down).",
       "Every card in your inkwell gives you 1 ink to spend each turn. Tap the glowing card, then choose Ink.",
     ],
   },
   play: {
-    title: "Play a character",
+    title: "Play a Character",
     lines: [
       "The number in a card's top corner is its ink cost. You can play it if you have that much ready ink.",
       "A new character needs to wait one turn before it can quest or challenge. Tap the glowing card, then choose Play.",
     ],
   },
+  read: {
+    title: "Read Your Cards",
+    lines: [
+      "Many cards have a special ability written on them. Press and hold on a card to read it up close.",
+      "This card's ability happens the moment you play it. Read it first, then tap the card, choose Play, and watch it work.",
+    ],
+  },
   quest: {
-    title: "Go on a quest",
+    title: "Go on a Quest",
     lines: [
       "Questing sends a character to earn lore. The gold number on the card says how much.",
       "The character tilts sideways (that's called exerted) and rests until your next turn. Tap the glowing character, then choose Quest.",
@@ -45,7 +53,7 @@ export const LESSONS: Record<"welcome" | "ink" | "play" | "challenge" | "quest" 
     ],
   },
   pass: {
-    title: "Pass the turn",
+    title: "Pass the Turn",
     lines: [
       "When you have nothing good left to do, pass the turn. Your tilted characters and ink stand back up at the start of your next turn, and you draw a card.",
     ],
@@ -74,9 +82,11 @@ export function coachFor(state: GameState, legal: Action[], me: 0 | 1): Coach | 
   }
   const acting = state.active;
   if (acting !== me) return { kind: "wait", short: "Your opponent's turn. Watch what they do!" };
-  const inks = legal.filter((a): a is Extract<Action, { type: "INK_CARD" }> => a.type === "INK_CARD");
+  // Never ink the card the turn-7 lesson is about: if he is the only choice, skip inking this turn.
+  const inks = legal.filter((a): a is Extract<Action, { type: "INK_CARD" }> => a.type === "INK_CARD" && findCard(state, a.uid)?.card.defId !== LENNY);
   if (inks.length > 0) {
-    const pick = inks.reduce((best, a) => (cost(state, a.uid) > cost(state, best.uid) ? a : best));
+    const pool = inks;
+    const pick = pool.reduce((best, a) => (cost(state, a.uid) > cost(state, best.uid) ? a : best));
     return { kind: "ink", action: pick, short: "👉 Add ink: tap the glowing card, then tap Ink." };
   }
   const plays = legal.filter((a): a is Extract<Action, { type: "PLAY_CARD" }> => a.type === "PLAY_CARD" && a.shiftOnto === undefined && !a.alt && !a.exerted);
@@ -86,6 +96,12 @@ export function coachFor(state: GameState, legal: Action[], me: 0 | 1): Coach | 
       const ca = isChar(a.uid) ? 1 : 0, cb = isChar(best.uid) ? 1 : 0;
       return ca !== cb ? (ca > cb ? a : best) : cost(state, a.uid) > cost(state, best.uid) ? a : best;
     });
+    const lenny = plays.find((a) => findCard(state, a.uid)?.card.defId === LENNY);
+    if (lenny) return { kind: "read", action: lenny, short: "👉 Press and hold the glowing card to read what it does. Then tap it and choose Play." };
+    if (cost(state, pick.uid) === 2 && state.turn <= 3) { // the player's second turn: two ink, so a two-cost card is now possible
+      const name = (findCard(state, pick.uid) ? getCard(findCard(state, pick.uid)!.card.defId).fullName : "a card").split(" - ")[0];
+      return { kind: "play", action: pick, short: `👉 Now that you have two ink, you can play ${name}, who costs 2! Tap the glowing card, then tap Play.` };
+    }
     return { kind: "play", action: pick, short: "👉 Play a card: tap the glowing card, then tap Play." };
   }
   const ch = goodChallenge(state, legal);

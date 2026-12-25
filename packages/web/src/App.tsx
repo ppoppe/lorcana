@@ -168,7 +168,7 @@ export function App() {
   const isGuest = game instanceof RemoteGame;
   return (
     <Play key={`${setup.seed}-${seat}`} game={game} seat={setup.mode === "online" ? seat : undefined} lost={lost} code={isGuest ? joinInfo.current?.code : roomCode}
-      onMenu={leave} onRematch={isGuest ? undefined : () => (setup.mode === "online" ? rematch() : start({ ...setup, seed: newSeed() }))}
+      onMenu={leave} onRematch={isGuest ? undefined : () => (setup.mode === "online" ? rematch() : start({ ...setup, seed: setup.tutorial ? setup.seed : newSeed() }))}
       onRejoin={isGuest && joinInfo.current ? () => join({ role: "join", ...joinInfo.current! }) : undefined} />
   );
 }

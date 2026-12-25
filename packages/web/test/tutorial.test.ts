@@ -3,11 +3,11 @@ import { Game } from "../src/game";
 import type { Setup } from "../src/game";
 import { coachFor } from "../src/coach";
 import type { CoachKind } from "../src/coach";
-import { TUTORIAL_DECKS } from "../src/tutorial";
+import { LENNY, TUTORIAL_DECKS, TUTORIAL_SEED } from "../src/tutorial";
 
 const tut = (seed: number): Setup => ({ mode: "bot", deck0: TUTORIAL_DECKS.player, deck1: TUTORIAL_DECKS.bot, bot: "random", first: 0, seed, tutorial: true });
 
-describe("Learn to play", () => {
+describe("Tutorial", () => {
   it("starts in the main phase, player first, with a friendly hand and no mulligan", () => {
     for (let seed = 1; seed <= 20; seed++) {
       const g = new Game(tut(seed));
@@ -34,5 +34,29 @@ describe("Learn to play", () => {
       expect(g.over).toBe(true);
     }
     for (const k of ["ink", "play", "quest", "pass"] as CoachKind[]) expect(kinds.has(k)).toBe(true);
+  });
+
+  it("the fixed tutorial seed: a two-cost nudge on turn 3, Lenny spotlighted on turn 7, a safe challenge on turn 5, and a win", () => {
+    const g = new Game(tut(TUTORIAL_SEED));
+    let twoInk = false, read = false, challengeAt = 0, lennyInked = false;
+    for (let i = 0; i < 3000 && !g.over; i++) {
+      if (g.botStep()) continue;
+      const c = coachFor(g.state, g.legal(), 0)!;
+      if (g.state.turn === 3 && c.kind === "play" && c.short.includes("two ink")) twoInk = true;
+      if (g.state.turn === 7 && c.kind === "read") read = true;
+      if (c.kind === "challenge" && !challengeAt) challengeAt = g.state.turn;
+      if (c.action?.type === "INK_CARD" && g.state.players[0].hand.find((x) => x.uid === (c.action as { uid: number }).uid)?.defId === LENNY) lennyInked = true;
+      g.act(c.action ?? g.legal()[0]!);
+    }
+    expect(twoInk).toBe(true);
+    expect(read).toBe(true);
+    expect(challengeAt).toBe(5);
+    expect(lennyInked).toBe(false);
+    expect(g.state.winner).toBe(0);
+  });
+
+  it("every run of the tutorial starts from the same opening hand", () => {
+    const hand = (g: Game) => g.state.players[0].hand.map((c) => c.defId).join(",");
+    expect(hand(new Game(tut(TUTORIAL_SEED)))).toBe(hand(new Game(tut(TUTORIAL_SEED))));
   });
 });

@@ -202,7 +202,7 @@ export function Board({ game, viewer, onMenu }: { game: GameView; viewer: 0 | 1;
 
       <div className="mid">
         <span className="phase">Turn {s.turn} · <b>{turnOf}</b>{myTurn && s.phase === "main" ? ` · ${readyInk} of ${me.inkwell.length} ink ready` : ""}</span>
-        <span className="prompt" style={{ visibility: prompt ? "visible" : "hidden" }}>{prompt || "\u00a0"}</span>
+        <span className={`prompt ${coach ? "coachp" : ""}`} style={{ visibility: prompt ? "visible" : "hidden" }}>{prompt || "\u00a0"}</span>
         <span className="btns">
           {hintsEnabled && !online && !tutorial && <button className={`btn hintbtn ${hintOn ? "on" : ""}`} onClick={() => setHintOn(!hintOn)}>💡 Hint</button>}
           <button className="btn ghost" disabled={!game.canUndoBy(viewer) || !myTurn} onClick={() => game.undo()}>Undo</button>

@@ -5,7 +5,7 @@ import { playableDecks, loadSaved } from "./decks";
 import { CardView } from "./CardView";
 import type { GameView, Setup } from "./game";
 import { cleanCode } from "./peer";
-import { TUTORIAL_DECKS } from "./tutorial";
+import { TUTORIAL_DECKS, TUTORIAL_SEED } from "./tutorial";
 import { InspectModal } from "./Overlays";
 import type { Inspected } from "./Overlays";
 
@@ -13,7 +13,7 @@ const Seg = <T extends string | number>({ value, options, onChange }: { value: T
   <div className="seg">{options.map((o) => <button key={String(o.id)} className={o.id === value ? "on" : ""} onClick={() => onChange(o.id)}>{o.label}</button>)}</div>
 );
 
-const MODES: { id: Setup["mode"] | "learn"; label: string }[] = [{ id: "learn", label: "🎓 Learn to play" }, { id: "bot", label: "Play vs Bot" }, { id: "pass", label: "Pass-and-Play" }, { id: "online", label: "Two devices" }];
+const MODES: { id: Setup["mode"] | "learn"; label: string }[] = [{ id: "learn", label: "🎓 Tutorial" }, { id: "bot", label: "Play vs Bot" }, { id: "pass", label: "Pass-and-Play" }, { id: "online", label: "Two devices" }];
 
 export type OnlineChoice = { role: "host"; deck: string; cards: string[] } | { role: "join"; deck: string; cards: string[]; code: string };
 
@@ -51,10 +51,9 @@ export function SetupScreen({ onStart, onOnline, onDecks }: { onStart: (s: Setup
       <div className="screen">
         <h1>New game</h1>
         <div className="form"><span>Mode</span><Seg value={mode} onChange={setMode} options={MODES} /></div>
-        <p>A guided first game. The first move goes to you, and the coach points at what to do next, one step at a time. No cards to choose, no rules to remember: just tap the glowing card or button.</p>
+        <p>A guided first game. You go first, and a coach points at what to do next, one step at a time. No rules to remember: just tap the glowing card or button.</p>
         <div className="row">
-          <button className="bigbtn learn" onClick={() => onStart({ mode: "bot", deck0: TUTORIAL_DECKS.player, deck1: TUTORIAL_DECKS.bot, bot: "random", first: 0, seed: Math.floor(Math.random() * 2 ** 31), tutorial: true })}>Start lesson</button>
-          <button className="bigbtn alt" onClick={onDecks}>My decks</button>
+          <button className="bigbtn learn" onClick={() => onStart({ mode: "bot", deck0: TUTORIAL_DECKS.player, deck1: TUTORIAL_DECKS.bot, bot: "random", first: 0, seed: TUTORIAL_SEED, tutorial: true })}>Start tutorial</button>
         </div>
       </div>
     );
