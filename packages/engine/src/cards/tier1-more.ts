@@ -40,7 +40,7 @@ export const tier1MoreCards = [
       { effectId: "heal", params: { n: 1 }, optional: true, target: { side: "any", damaged: true } },
       { effectId: "damage", params: { n: 1 }, ifPrevious: true, target: { side: "opposing" } })] }),
   character({ fullName: "Julieta Madrigal - Caring Baker", ink: "Amber", cost: 1, inkable: true, classifications: ["Dreamborn", "Mentor", "Madrigal"], stats: [1, 2, 1],
-    abilities: [ability("MAKE A WISH", onPlay(), ...healSteps), ability("MAKE A WISH", onQuest(), ...healSteps)] }),
+    abilities: [ability("RESTORING RECIPE", onPlay(), ...healSteps), ability("RESTORING RECIPE", onQuest(), ...healSteps)] }),
 ];
 
 for (const c of tier1MoreCards) registerCard(c);

@@ -8,16 +8,18 @@ export const TUTORIAL_DECKS = { player: "wilds-unknown-amber-emerald", bot: "wil
  * The tutorial always uses this seed, so every run is the same game to begin with: the same opening hand, the same draws,
  * a two-cost card on turn 3, Lenny on turn 7 and a safe challenge on turn 5 (checked in test/tutorial.test.ts).
  */
-export const TUTORIAL_SEED = 24;
+export const TUTORIAL_SEED = 27;
 
 /** A friendly opening hand: several inkable cards, a few cheap characters to play first, and nothing too expensive. */
 function friendly(state: GameState): boolean {
   const hand = state.players[0].hand.map((c) => getCard(c.defId));
   if (state.players[0].hand.some((c) => c.defId === LENNY)) return false; // Lenny arrives on turn 7 (see below)
   const cheapChars = hand.filter((d) => d.type === "Character" && d.cost <= 3).length;
-  const twoDrop = hand.some((d) => d.type === "Character" && d.cost === 2); // for turn 2: "now that you have two ink..."
+  // Plain cards (no abilities) for the first two turns, so a beginner is not asked to make a choice before they know the basics.
+  const plainOne = hand.some((d) => d.type === "Character" && d.cost === 1 && d.abilities.length === 0);
+  const twoDrop = hand.some((d) => d.type === "Character" && d.cost === 2 && d.abilities.length === 0); // for turn 3: "now that you have two ink..."
   const inkFodder = hand.filter((d) => d.inkable && d.cost >= 3).length >= 2; // what the coach inks on turns 1 and 2, so the two-drop stays in hand
-  return hand.filter((d) => d.inkable).length >= 3 && cheapChars >= 2 && twoDrop && inkFodder && hand.filter((d) => d.cost >= 6).length <= 1;
+  return hand.filter((d) => d.inkable).length >= 3 && cheapChars >= 2 && plainOne && twoDrop && inkFodder && hand.filter((d) => d.cost >= 6).length <= 1;
 }
 
 /** The card the tutorial plays up on turn 7 (the player's fourth turn, with four ink): "press and hold to read it, then watch it happen". */

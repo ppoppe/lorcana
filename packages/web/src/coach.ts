@@ -89,7 +89,10 @@ export function coachFor(state: GameState, legal: Action[], me: 0 | 1): Coach | 
     const pick = pool.reduce((best, a) => (cost(state, a.uid) > cost(state, best.uid) ? a : best));
     return { kind: "ink", action: pick, short: "👉 Add ink: tap the glowing card, then tap Ink." };
   }
-  const plays = legal.filter((a): a is Extract<Action, { type: "PLAY_CARD" }> => a.type === "PLAY_CARD" && a.shiftOnto === undefined && !a.alt && !a.exerted);
+  const allPlays = legal.filter((a): a is Extract<Action, { type: "PLAY_CARD" }> => a.type === "PLAY_CARD" && a.shiftOnto === undefined && !a.alt && !a.exerted);
+  const plain = (uid: number): boolean => { const f = findCard(state, uid); return !!f && getCard(f.card.defId).abilities.length === 0; };
+  // The first two turns use cards with no abilities, so nothing asks a beginner for a choice yet.
+  const plays = state.turn <= 3 && allPlays.some((a) => plain(a.uid)) ? allPlays.filter((a) => plain(a.uid)) : allPlays;
   if (plays.length > 0) {
     const isChar = (uid: number): boolean => { const f = findCard(state, uid); return !!f && getCard(f.card.defId).type === "Character"; };
     const pick = plays.reduce((best, a) => {

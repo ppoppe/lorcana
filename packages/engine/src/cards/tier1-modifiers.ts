@@ -18,7 +18,7 @@ export const tier1ModifierCards = [
     fullName: "Mickey Mouse - Experienced Traveler", ink: "Amethyst", cost: 3, inkable: false,
     classifications: ["Dreamborn", "Hero", "Sorcerer"], stats: [2, 3, 1],
     abilities: [{
-      name: "EXPERIENCED TRAVELER", trigger: onQuest(),
+      name: "LIGHTING THE WAY", trigger: onQuest(),
       steps: [{ effectId: "draw", params: { n: 1 }, optional: true, condition: playedCharacter(true) }],
     }],
   }),
