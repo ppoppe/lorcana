@@ -13,12 +13,14 @@ const Seg = <T extends string | number>({ value, options, onChange }: { value: T
   <div className="seg">{options.map((o) => <button key={String(o.id)} className={o.id === value ? "on" : ""} onClick={() => onChange(o.id)}>{o.label}</button>)}</div>
 );
 
+const MODES: { id: Setup["mode"] | "learn"; label: string }[] = [{ id: "learn", label: "🎓 Learn to play" }, { id: "bot", label: "Play vs Bot" }, { id: "pass", label: "Pass-and-Play" }, { id: "online", label: "Two devices" }];
+
 export type OnlineChoice = { role: "host"; deck: string; cards: string[] } | { role: "join"; deck: string; cards: string[]; code: string };
 
 export function SetupScreen({ onStart, onOnline, onDecks }: { onStart: (s: Setup) => void; onOnline: (c: OnlineChoice) => void; onDecks: () => void }) {
   const decks = playableDecks();
   const hidden = loadSaved().length - decks.filter((d) => d.id.startsWith("custom-")).length; // saved decks that are not legal yet
-  const [mode, setMode] = useState<Setup["mode"]>("bot");
+  const [mode, setMode] = useState<Setup["mode"] | "learn">("bot");
   const [role, setRole] = useState<"host" | "join">("host");
   const [code, setCode] = useState("");
   const [deck0, setDeck0] = useState(decks[0]?.id ?? "");
@@ -33,7 +35,7 @@ export function SetupScreen({ onStart, onOnline, onDecks }: { onStart: (s: Setup
       <div className="screen">
         <h1>New game</h1>
         <div className="form">
-          <span>Mode</span><Seg value={mode} onChange={setMode} options={[{ id: "bot", label: "Play vs Bot" }, { id: "pass", label: "Pass-and-Play" }, { id: "online", label: "Two devices" }]} />
+          <span>Mode</span><Seg value={mode} onChange={setMode} options={MODES} />
           <span>This device</span><Seg value={role} onChange={setRole} options={[{ id: "host", label: "Create a room" }, { id: "join", label: "Join a room" }]} />
           <span>Your deck</span><Seg value={deck0} onChange={setDeck0} options={deckOpts} />
           {role === "join" && <><span>Room code</span><input className="codebox" value={code} maxLength={4} placeholder="ABCD" autoCapitalize="characters" autoCorrect="off" onChange={(e) => setCode(cleanCode(e.target.value))} /></>}
@@ -44,11 +46,24 @@ export function SetupScreen({ onStart, onOnline, onDecks }: { onStart: (s: Setup
       </div>
     );
   }
+  if (mode === "learn") {
+    return (
+      <div className="screen">
+        <h1>New game</h1>
+        <div className="form"><span>Mode</span><Seg value={mode} onChange={setMode} options={MODES} /></div>
+        <p>A guided first game. The first move goes to you, and the coach points at what to do next, one step at a time. No cards to choose, no rules to remember: just tap the glowing card or button.</p>
+        <div className="row">
+          <button className="bigbtn learn" onClick={() => onStart({ mode: "bot", deck0: TUTORIAL_DECKS.player, deck1: TUTORIAL_DECKS.bot, bot: "random", first: 0, seed: Math.floor(Math.random() * 2 ** 31), tutorial: true })}>Start lesson</button>
+          <button className="bigbtn alt" onClick={onDecks}>My decks</button>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="screen">
       <h1>New game</h1>
       <div className="form">
-        <span>Mode</span><Seg value={mode} onChange={setMode} options={[{ id: "bot", label: "Play vs Bot" }, { id: "pass", label: "Pass-and-Play" }, { id: "online", label: "Two devices" }]} />
+        <span>Mode</span><Seg value={mode} onChange={setMode} options={MODES} />
         <span>{mode === "bot" ? "Your deck" : "Player 1 deck"}</span><Seg value={deck0} onChange={setDeck0} options={deckOpts} />
         <span>{mode === "bot" ? "Bot deck" : "Player 2 deck"}</span><Seg value={deck1} onChange={setDeck1} options={deckOpts} />
         <span>{mode === "bot" ? "Bot style" : "Hint style"}</span>
@@ -61,7 +76,6 @@ export function SetupScreen({ onStart, onOnline, onDecks }: { onStart: (s: Setup
       <div className="row">
         <button className="bigbtn" onClick={() => onStart({ mode, deck0, deck1, bot, first, seed: Math.floor(Math.random() * 2 ** 31) })}>Start</button>
         <button className="bigbtn alt" onClick={onDecks}>My decks</button>
-        <button className="bigbtn learn" onClick={() => onStart({ mode: "bot", deck0: TUTORIAL_DECKS.player, deck1: TUTORIAL_DECKS.bot, bot: "random", first: 0, seed: Math.floor(Math.random() * 2 ** 31), tutorial: true })}>🎓 Learn to play</button>
       </div>
     </div>
   );
