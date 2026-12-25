@@ -13,7 +13,7 @@ const Seg = <T extends string | number>({ value, options, onChange }: { value: T
   <div className="seg">{options.map((o) => <button key={String(o.id)} className={o.id === value ? "on" : ""} onClick={() => onChange(o.id)}>{o.label}</button>)}</div>
 );
 
-const MODES: { id: Setup["mode"] | "learn"; label: string }[] = [{ id: "learn", label: "🎓 Tutorial" }, { id: "bot", label: "Play vs Bot" }, { id: "pass", label: "Pass-and-Play" }, { id: "online", label: "Two devices" }];
+const MODES: { id: Setup["mode"] | "learn"; label: string }[] = [{ id: "learn", label: "Tutorial" }, { id: "bot", label: "Play vs Bot" }, { id: "pass", label: "Pass-and-Play" }, { id: "online", label: "Two devices" }];
 
 export type OnlineChoice = { role: "host"; deck: string; cards: string[] } | { role: "join"; deck: string; cards: string[]; code: string };
 
